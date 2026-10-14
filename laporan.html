@@ -26,6 +26,10 @@
           <div class="nav__sub"><a href="laporan.html" class="nav__sublink" data-nav="laporan">Rekap Bulanan</a></div>
         </div>
       </nav>
+      <div class="sidebar__footer">
+        <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
+        <a href="login.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a>
+      </div>
     </aside>
     <div class="main-wrap">
       <header class="header">
@@ -36,6 +40,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
             Cetak Laporan
           </button>
+          <div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Staff</div></div></div>
         </div>
       </header>
       <main class="content" id="laporanContent">
@@ -67,6 +72,10 @@
       <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
     </div>
   </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

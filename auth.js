@@ -1,0 +1,208 @@
+/**
+ * Auth + route guard (UX). Keamanan data tetap di RLS Supabase.
+ */
+(function () {
+  'use strict';
+
+  var ROLE_HOME = {
+    staff: 'dashboard.html',
+    ketua: 'ketua.html',
+    anggota: 'anggota-dashboard.html',
+  };
+
+  var ROLE_PAGES = {
+    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html'],
+    ketua: ['ketua.html'],
+    anggota: ['anggota-dashboard.html'],
+  };
+
+  var ROLE_LABEL = {
+    staff: 'Staff',
+    ketua: 'Ketua',
+    anggota: 'Anggota',
+  };
+
+  function currentFile() {
+    var file = (window.location.pathname.split('/').pop() || '').trim();
+    return file || 'index.html';
+  }
+
+  function createClient() {
+    if (window.kspClient) return window.kspClient;
+    if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+      console.error('Supabase SDK belum termuat.');
+      return null;
+    }
+    if (!SUPABASE_URL || SUPABASE_URL.indexOf('YOUR_') !== -1 || !SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.indexOf('YOUR_') !== -1) {
+      console.error('Isi SUPABASE_URL dan SUPABASE_ANON_KEY di supabase-config.js');
+    }
+    window.kspClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    return window.kspClient;
+  }
+
+  function homeFor(role) {
+    return ROLE_HOME[role] || 'login.html';
+  }
+
+  async function getSession() {
+    var client = createClient();
+    if (!client) return null;
+    var result = await client.auth.getSession();
+    if (result.error) throw result.error;
+    return result.data.session || null;
+  }
+
+  async function loadProfile(userId) {
+    var client = createClient();
+    var result = await client.from('profiles').select('id, role, nama').eq('id', userId).maybeSingle();
+    if (result.error) throw result.error;
+    return result.data;
+  }
+
+  function fillUserHeader(profile) {
+    var name = (profile && profile.nama) || 'Pengguna';
+    var role = (profile && profile.role) || '';
+    document.querySelectorAll('.user-chip__name').forEach(function (el) {
+      el.textContent = name;
+    });
+    document.querySelectorAll('.user-chip__role').forEach(function (el) {
+      el.textContent = ROLE_LABEL[role] || role;
+    });
+    document.querySelectorAll('.user-chip__avatar').forEach(function (el) {
+      el.textContent = name
+        .split(/\s+/)
+        .slice(0, 2)
+        .map(function (w) {
+          return w[0];
+        })
+        .join('')
+        .toUpperCase();
+    });
+  }
+
+  function bindLogout() {
+    document.querySelectorAll('.js-logout').forEach(function (el) {
+      el.addEventListener('click', function (e) {
+        e.preventDefault();
+        var client = createClient();
+        if (!client) {
+          window.location.href = 'login.html';
+          return;
+        }
+        client.auth.signOut().finally(function () {
+          window.location.href = 'login.html';
+        });
+      });
+    });
+  }
+
+  function mapAuthError(err) {
+    var msg = (err && (err.message || err.error_description)) || 'Login gagal.';
+    if (/invalid login credentials/i.test(msg)) return 'Email atau kata sandi salah.';
+    if (/email not confirmed/i.test(msg)) return 'Email belum dikonfirmasi.';
+    if (/Failed to fetch|NetworkError|fetch/i.test(msg)) return 'Tidak dapat terhubung ke server. Periksa koneksi atau konfigurasi Supabase.';
+    if (/Invalid API key|JWT/i.test(msg)) return 'Kunci API Supabase tidak valid. Isi supabase-config.js.';
+    return msg;
+  }
+
+  async function handleLoginPage() {
+    var form = document.getElementById('loginForm');
+    if (!form) return;
+
+    try {
+      var session = await getSession();
+      if (session && session.user) {
+        var profile = await loadProfile(session.user.id);
+        if (profile && profile.role) {
+          window.location.replace(homeFor(profile.role));
+          return;
+        }
+      }
+    } catch (e) {
+      /* tetap di form login */
+    }
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var email = document.getElementById('loginEmail').value.trim();
+      var password = document.getElementById('loginPassword').value;
+      var errorEl = document.getElementById('loginError');
+      var btn = document.getElementById('loginSubmit');
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+
+      if (!email || !password) {
+        errorEl.hidden = false;
+        errorEl.textContent = 'Email dan kata sandi wajib diisi.';
+        return;
+      }
+
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      var original = btn.textContent;
+      btn.textContent = 'Masuk...';
+
+      try {
+        var client = createClient();
+        if (!client) throw new Error('SDK Supabase tidak tersedia.');
+        var authRes = await client.auth.signInWithPassword({ email: email, password: password });
+        if (authRes.error) throw authRes.error;
+        var user = authRes.data.user;
+        if (!user) throw new Error('Sesi login tidak terbentuk.');
+        var profile = await loadProfile(user.id);
+        if (!profile || !profile.role) {
+          await client.auth.signOut();
+          throw new Error('Akun belum punya role di tabel profiles. Hubungi pengurus.');
+        }
+        window.location.replace(homeFor(profile.role));
+      } catch (err) {
+        errorEl.hidden = false;
+        errorEl.textContent = mapAuthError(err);
+        btn.disabled = false;
+        btn.classList.remove('is-loading');
+        btn.textContent = original;
+      }
+    });
+  }
+
+  async function guardApp() {
+    var file = currentFile();
+    var session = await getSession();
+    if (!session || !session.user) {
+      window.location.replace('login.html');
+      return null;
+    }
+    var profile = await loadProfile(session.user.id);
+    if (!profile || !profile.role) {
+      await createClient().auth.signOut();
+      window.location.replace('login.html');
+      return null;
+    }
+    var allowed = ROLE_PAGES[profile.role] || [];
+    if (allowed.indexOf(file) === -1) {
+      window.location.replace(homeFor(profile.role));
+      return null;
+    }
+    window.kspProfile = profile;
+    fillUserHeader(profile);
+    bindLogout();
+    return profile;
+  }
+
+  window.kspAuthReady = (async function () {
+    createClient();
+    bindLogout();
+    if (currentFile() === 'login.html') {
+      await handleLoginPage();
+      return null;
+    }
+    if (currentFile() === 'index.html') return null;
+    try {
+      return await guardApp();
+    } catch (err) {
+      console.error(err);
+      window.location.replace('login.html');
+      return null;
+    }
+  })();
+})();

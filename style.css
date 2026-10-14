@@ -1611,6 +1611,68 @@ textarea {
   display: none;
 }
 
+/* ——— Login & loading ——— */
+
+.login-body {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+}
+
+.login-wrap {
+  width: 100%;
+  max-width: 420px;
+  position: relative;
+  z-index: 1;
+}
+
+.login-card {
+  padding: 1.75rem 1.5rem;
+}
+
+.login-error {
+  margin: 0.25rem 0 0.85rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fecaca;
+  font-size: 0.8125rem;
+}
+
+.login-hint {
+  margin-top: 1rem;
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.btn.is-loading {
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.app-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 400;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(8, 12, 20, 0.35);
+  backdrop-filter: blur(6px);
+}
+
+.app-loading[hidden] {
+  display: none !important;
+}
+
+.app-loading__box {
+  padding: 0.9rem 1.25rem;
+  font-weight: 600;
+}
+
 /* ——— Responsive ——— */
 
 @media (max-width: 1200px) {

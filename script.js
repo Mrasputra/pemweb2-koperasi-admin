@@ -1,60 +1,58 @@
 /**
- * KSP Amanah Digital — shared UI & data (vanilla JS)
- * Halaman spesifik akan ditambahkan bertahap.
+ * KSP Amanah Digital — UI + data Supabase
  */
 
 (function () {
   'use strict';
 
-  const STORAGE_KEYS = {
-    anggota: 'ksp_anggota',
-    simpanan: 'ksp_simpanan',
-    pinjaman: 'ksp_pinjaman',
-  };
+  var cache = { anggota: [], simpanan: [], pinjaman: [] };
 
-  /* ——— Mock seed data ——— */
-  const MOCK_ANGGOTA = [
-    { id: 1, no_anggota: 'AG-0842', nama: 'Siti Aminah', alamat: 'Jl. Melati No. 12, Bandung', no_hp: '081234567890', tgl_gabung: '2019-03-15', status: 'Aktif' },
-    { id: 2, no_anggota: 'AG-0843', nama: 'Budi Santoso', alamat: 'Jl. Mawar No. 5, Jakarta Selatan', no_hp: '081987654321', tgl_gabung: '2020-07-22', status: 'Aktif' },
-    { id: 3, no_anggota: 'AG-0844', nama: 'Rina Wulandari', alamat: 'Perumahan Green Valley Blok C2', no_hp: '085612345678', tgl_gabung: '2021-01-10', status: 'Aktif' },
-    { id: 4, no_anggota: 'AG-0845', nama: 'Ahmad Fauzi', alamat: 'Jl. Sudirman No. 88, Surabaya', no_hp: '081112223333', tgl_gabung: '2018-11-05', status: 'Nonaktif' },
-    { id: 5, no_anggota: 'AG-0846', nama: 'Dewi Lestari', alamat: 'Jl. Kenanga 3, Yogyakarta', no_hp: '082134567890', tgl_gabung: '2022-05-18', status: 'Aktif' },
-    { id: 6, no_anggota: 'AG-0847', nama: 'Hendra Gunawan', alamat: 'Komplek Permata Indah RT 04', no_hp: '081556677889', tgl_gabung: '2023-02-28', status: 'Aktif' },
-    { id: 7, no_anggota: 'AG-0848', nama: 'Maya Sari', alamat: 'Jl. Flamboyan No. 7, Semarang', no_hp: '085811223344', tgl_gabung: '2017-09-12', status: 'Nonaktif' },
-    { id: 8, no_anggota: 'AG-0849', nama: 'Joko Widodo', alamat: 'Jl. Merdeka 45, Solo', no_hp: '081998877665', tgl_gabung: '2024-01-03', status: 'Aktif' },
-  ];
-
-  const MOCK_SIMPANAN = [
-    { id: 1, id_anggota: 1, jenis: 'Wajib', jumlah: 150000, tanggal: '2024-10-01T09:30:00' },
-    { id: 2, id_anggota: 2, jenis: 'Sukarela', jumlah: 500000, tanggal: '2024-10-02T14:15:00' },
-    { id: 3, id_anggota: 3, jenis: 'Pokok', jumlah: 100000, tanggal: '2024-10-03T10:00:00' },
-    { id: 4, id_anggota: 5, jenis: 'Wajib', jumlah: 150000, tanggal: '2024-10-04T11:20:00' },
-    { id: 5, id_anggota: 8, jenis: 'Sukarela', jumlah: 250000, tanggal: '2024-10-05T16:45:00' },
-  ];
-
-  const MOCK_PINJAMAN = [
-    { id: 1, id_anggota: 2, jumlah_pinjam: 15000000, tenor: 24, tgl_pinjam: '2023-06-01', sisa_angsuran: 8750000, status: 'Lancar' },
-    { id: 2, id_anggota: 4, jumlah_pinjam: 8000000, tenor: 12, tgl_pinjam: '2024-01-15', sisa_angsuran: 3200000, status: 'Menunggak' },
-    { id: 3, id_anggota: 6, jumlah_pinjam: 25000000, tenor: 36, tgl_pinjam: '2022-03-10', sisa_angsuran: 0, status: 'Lunas' },
-    { id: 4, id_anggota: 1, jumlah_pinjam: 5000000, tenor: 10, tgl_pinjam: '2024-08-20', sisa_angsuran: 3500000, status: 'Lancar' },
-  ];
-
-  function initStorage(key, seed) {
-    if (!sessionStorage.getItem(key)) {
-      sessionStorage.setItem(key, JSON.stringify(seed));
-    }
+  function db() {
+    return window.kspClient;
   }
 
   function getData(key) {
-    try {
-      return JSON.parse(sessionStorage.getItem(key) || '[]');
-    } catch {
-      return [];
-    }
+    return cache[key] || [];
   }
 
-  function setData(key, data) {
-    sessionStorage.setItem(key, JSON.stringify(data));
+  function ensureLoadingEl() {
+    var el = document.getElementById('appLoading');
+    if (el) return el;
+    el = document.createElement('div');
+    el.id = 'appLoading';
+    el.className = 'app-loading';
+    el.hidden = true;
+    el.innerHTML = '<div class="app-loading__box glass-panel">Memuat data...</div>';
+    document.body.appendChild(el);
+    return el;
+  }
+
+  function showLoading(on) {
+    var el = ensureLoadingEl();
+    el.hidden = !on;
+  }
+
+  async function fetchTable(name) {
+    var client = db();
+    if (!client) throw new Error('Klien Supabase belum siap.');
+    var result = await client.from(name).select('*').order('id', { ascending: true });
+    if (result.error) throw result.error;
+    return result.data || [];
+  }
+
+  async function loadAll() {
+    showLoading(true);
+    try {
+      var results = await Promise.all([fetchTable('anggota'), fetchTable('simpanan'), fetchTable('pinjaman')]);
+      cache.anggota = results[0];
+      cache.simpanan = results[1];
+      cache.pinjaman = results[2];
+    } catch (err) {
+      showToast((err && err.message) || 'Gagal memuat data dari database.', 'error');
+      throw err;
+    } finally {
+      showLoading(false);
+    }
   }
 
   /* ——— Format helpers ——— */
@@ -176,7 +174,6 @@
     });
 
     highlightNav();
-    updateNavAnggotaCount();
   }
 
   function highlightNav() {
@@ -202,25 +199,13 @@
   function updateNavAnggotaCount() {
     const el = document.getElementById('navAnggotaCount');
     if (!el) return;
-    const count = getData(STORAGE_KEYS.anggota).length;
-    el.textContent = count.toLocaleString('id-ID');
+    el.textContent = getData('anggota').length.toLocaleString('id-ID');
   }
 
-  /* ——— Init ——— */
   function findAnggota(id) {
-    return getData(STORAGE_KEYS.anggota).find(function (a) {
+    return getData('anggota').find(function (a) {
       return a.id === Number(id);
     });
-  }
-
-  function nextId(list) {
-    return list.reduce(function (max, item) {
-      return Math.max(max, item.id || 0);
-    }, 0) + 1;
-  }
-
-  function nextAnggotaId(list) {
-    return nextId(list);
   }
 
   function todayISO() {
@@ -242,17 +227,20 @@
     });
   }
 
-  function fillAktifAnggotaSelect(selectEl) {
+  async function fillAktifAnggotaSelect(selectEl) {
     if (!selectEl) return;
-    var options = getData(STORAGE_KEYS.anggota)
-      .filter(function (a) {
-        return a.status === 'Aktif';
-      })
-      .map(function (a) {
-        return '<option value="' + a.id + '">' + a.nama + ' (' + a.no_anggota + ')</option>';
-      })
-      .join('');
-    selectEl.innerHTML = '<option value="">Pilih anggota aktif</option>' + options;
+    try {
+      var result = await db().from('anggota').select('id, nama, no_anggota, status').eq('status', 'Aktif').order('nama');
+      if (result.error) throw result.error;
+      var options = (result.data || [])
+        .map(function (a) {
+          return '<option value="' + a.id + '">' + a.nama + ' (' + a.no_anggota + ')</option>';
+        })
+        .join('');
+      selectEl.innerHTML = '<option value="">Pilih anggota aktif</option>' + options;
+    } catch (err) {
+      showToast((err && err.message) || 'Gagal memuat daftar anggota aktif.', 'error');
+    }
   }
 
   function openFormModal(id) {
@@ -296,24 +284,24 @@
     var kpiEl = document.getElementById('dashboardKpi');
     if (!kpiEl) return;
 
-    var anggota = getData(STORAGE_KEYS.anggota);
-    var simpanan = getData(STORAGE_KEYS.simpanan);
-    var pinjaman = getData(STORAGE_KEYS.pinjaman);
+    var anggota = getData('anggota');
+    var simpanan = getData('simpanan');
+    var pinjaman = getData('pinjaman');
 
     var totalSimpanan = simpanan.reduce(function (s, x) {
-      return s + x.jumlah;
+      return s + Number(x.jumlah || 0);
     }, 0);
     var pinjamanAktif = pinjaman.filter(function (p) {
       return p.status !== 'Lunas';
     });
     var totalPinjaman = pinjamanAktif.reduce(function (s, p) {
-      return s + p.sisa_angsuran;
+      return s + Number(p.sisa_angsuran || 0);
     }, 0);
     var tunggak = pinjaman.filter(function (p) {
       return p.status === 'Menunggak';
     });
     var totalTunggak = tunggak.reduce(function (s, p) {
-      return s + p.sisa_angsuran;
+      return s + Number(p.sisa_angsuran || 0);
     }, 0);
     var rasio = totalPinjaman ? ((totalTunggak / totalPinjaman) * 100).toFixed(1) : '0';
 
@@ -567,16 +555,22 @@
       if (!btn) return;
       var id = btn.getAttribute('data-delete-id');
       var row = findAnggota(id);
-      openConfirm('Hapus Anggota', 'Hapus data "' + (row?.nama || '') + '"? Tindakan ini tidak dapat dibatalkan.').then(function (ok) {
+      openConfirm('Hapus Anggota', 'Hapus data "' + (row?.nama || '') + '"? Tindakan ini tidak dapat dibatalkan.').then(async function (ok) {
         if (!ok) return;
-        var list = getData(STORAGE_KEYS.anggota).filter(function (a) {
-          return a.id !== Number(id);
-        });
-        setData(STORAGE_KEYS.anggota, list);
-        showToast('Anggota berhasil dihapus.', 'success');
-        updateNavAnggotaCount();
-        renderAnggotaKpi();
-        renderAnggotaTable();
+        showLoading(true);
+        try {
+          var result = await db().from('anggota').delete().eq('id', Number(id));
+          if (result.error) throw result.error;
+          await loadAll();
+          showToast('Anggota berhasil dihapus.', 'success');
+          updateNavAnggotaCount();
+          renderAnggotaKpi();
+          renderAnggotaTable();
+        } catch (err) {
+          showToast((err && err.message) || 'Gagal menghapus anggota.', 'error');
+        } finally {
+          showLoading(false);
+        }
       });
     });
 
@@ -589,7 +583,7 @@
   }
 
   function filterAnggotaList() {
-    return getData(STORAGE_KEYS.anggota).filter(function (a) {
+    return getData('anggota').filter(function (a) {
       var matchSearch =
         !anggotaState.search ||
         a.nama.toLowerCase().includes(anggotaState.search) ||
@@ -602,7 +596,7 @@
   function renderAnggotaKpi() {
     var el = document.getElementById('anggotaKpi');
     if (!el) return;
-    var all = getData(STORAGE_KEYS.anggota);
+    var all = getData('anggota');
     var aktif = all.filter(function (a) {
       return a.status === 'Aktif';
     }).length;
@@ -702,8 +696,19 @@
     var params = new URLSearchParams(window.location.search);
     var editId = params.get('id');
     if (editId) {
-      var row = findAnggota(editId);
-      if (row) {
+      (async function () {
+        var row = findAnggota(editId);
+        if (!row) {
+          try {
+            var one = await db().from('anggota').select('*').eq('id', Number(editId)).maybeSingle();
+            if (one.error) throw one.error;
+            row = one.data;
+          } catch (err) {
+            showToast((err && err.message) || 'Gagal memuat data anggota.', 'error');
+            return;
+          }
+        }
+        if (!row) return;
         document.getElementById('formPageTitle').textContent = 'Edit Anggota';
         document.getElementById('formBreadcrumb').textContent = 'Edit Anggota';
         document.getElementById('anggotaId').value = row.id;
@@ -713,16 +718,14 @@
         document.getElementById('no_hp').value = row.no_hp;
         document.getElementById('tgl_gabung').value = row.tgl_gabung;
         document.getElementById('status').value = row.status;
-      }
+      })();
     }
 
-    form.addEventListener('submit', function (e) {
+    form.addEventListener('submit', async function (e) {
       e.preventDefault();
       if (!validateAnggotaForm()) return;
 
-      var list = getData(STORAGE_KEYS.anggota);
       var payload = {
-        id: Number(document.getElementById('anggotaId').value) || nextAnggotaId(list),
         no_anggota: document.getElementById('no_anggota').value.trim(),
         nama: document.getElementById('nama').value.trim(),
         alamat: document.getElementById('alamat').value.trim(),
@@ -730,18 +733,20 @@
         tgl_gabung: document.getElementById('tgl_gabung').value,
         status: document.getElementById('status').value,
       };
-
-      var idx = list.findIndex(function (a) {
-        return a.id === payload.id;
-      });
-      if (idx >= 0) list[idx] = payload;
-      else list.push(payload);
-
-      setData(STORAGE_KEYS.anggota, list);
-      showToast(editId ? 'Data anggota diperbarui.' : 'Anggota baru ditambahkan.', 'success');
-      setTimeout(function () {
+      var idVal = Number(document.getElementById('anggotaId').value) || 0;
+      showLoading(true);
+      try {
+        var result;
+        if (idVal) result = await db().from('anggota').update(payload).eq('id', idVal);
+        else result = await db().from('anggota').insert(payload);
+        if (result.error) throw result.error;
+        showToast(editId ? 'Data anggota diperbarui.' : 'Anggota baru ditambahkan.', 'success');
         window.location.href = 'anggota.html';
-      }, 600);
+      } catch (err) {
+        showToast((err && err.message) || 'Gagal menyimpan anggota.', 'error');
+      } finally {
+        showLoading(false);
+      }
     });
   }
 
@@ -793,7 +798,7 @@
       valid = false;
     } else {
       var currentId = Number(document.getElementById('anggotaId').value) || 0;
-      var duplicate = getData(STORAGE_KEYS.anggota).some(function (a) {
+      var duplicate = getData('anggota').some(function (a) {
         return a.no_anggota.toLowerCase() === no_anggota.toLowerCase() && a.id !== currentId;
       });
       if (duplicate) {
@@ -808,8 +813,8 @@
   function renderSimpananTable() {
     var tbody = document.getElementById('simpananTableBody');
     if (!tbody) return;
-    var anggota = getData(STORAGE_KEYS.anggota);
-    var rows = getData(STORAGE_KEYS.simpanan);
+    var anggota = getData('anggota');
+    var rows = getData('simpanan');
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="6">Belum ada transaksi simpanan.</td></tr>';
       return;
@@ -852,13 +857,13 @@
     fillAktifAnggotaSelect(document.getElementById('simpanan_id_anggota'));
     bindRupiahInput(document.getElementById('simpanan_jumlah'));
 
-    document.getElementById('btnTambahSimpanan')?.addEventListener('click', function () {
+    document.getElementById('btnTambahSimpanan')?.addEventListener('click', async function () {
       var form = document.getElementById('formSimpanan');
       form?.reset();
       ['simpanan_id_anggota', 'simpanan_jenis', 'simpanan_jumlah', 'simpanan_tanggal'].forEach(function (name) {
         setFieldError(name, '');
       });
-      fillAktifAnggotaSelect(document.getElementById('simpanan_id_anggota'));
+      await fillAktifAnggotaSelect(document.getElementById('simpanan_id_anggota'));
       var tgl = document.getElementById('simpanan_tanggal');
       if (tgl) tgl.value = todayISO();
       openFormModal('formModalSimpanan');
@@ -871,7 +876,7 @@
       if (e.target.id === 'formModalSimpanan') closeFormModal('formModalSimpanan');
     });
 
-    document.getElementById('formSimpanan')?.addEventListener('submit', function (e) {
+    document.getElementById('formSimpanan')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       var idAnggota = document.getElementById('simpanan_id_anggota').value;
       var jenis = document.getElementById('simpanan_jenis').value;
@@ -902,26 +907,32 @@
       }
       if (!valid) return;
 
-      var list = getData(STORAGE_KEYS.simpanan);
-      list.push({
-        id: nextId(list),
-        id_anggota: Number(idAnggota),
-        jenis: jenis,
-        jumlah: jumlah,
-        tanggal: tanggal + 'T09:00:00',
-      });
-      setData(STORAGE_KEYS.simpanan, list);
-      closeFormModal('formModalSimpanan');
-      renderSimpananTable();
-      showToast('Simpanan berhasil dicatat.', 'success');
+      showLoading(true);
+      try {
+        var result = await db().from('simpanan').insert({
+          id_anggota: Number(idAnggota),
+          jenis: jenis,
+          jumlah: jumlah,
+          tanggal: tanggal,
+        });
+        if (result.error) throw result.error;
+        await loadAll();
+        closeFormModal('formModalSimpanan');
+        renderSimpananTable();
+        showToast('Simpanan berhasil dicatat.', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'Gagal menyimpan simpanan.', 'error');
+      } finally {
+        showLoading(false);
+      }
     });
   }
 
   function renderPinjamanTable() {
     var tbody = document.getElementById('pinjamanTableBody');
     if (!tbody) return;
-    var anggota = getData(STORAGE_KEYS.anggota);
-    var rows = getData(STORAGE_KEYS.pinjaman);
+    var anggota = getData('anggota');
+    var rows = getData('pinjaman');
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="7">Belum ada transaksi pinjaman.</td></tr>';
       return;
@@ -975,13 +986,13 @@
       if (sisa) sisa.value = n ? formatRupiah(n) : '';
     });
 
-    document.getElementById('btnAjukanPinjaman')?.addEventListener('click', function () {
+    document.getElementById('btnAjukanPinjaman')?.addEventListener('click', async function () {
       var form = document.getElementById('formPinjaman');
       form?.reset();
       ['pinjaman_id_anggota', 'pinjaman_jumlah', 'pinjaman_tenor', 'pinjaman_tgl'].forEach(function (name) {
         setFieldError(name, '');
       });
-      fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
+      await fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
       var tgl = document.getElementById('pinjaman_tgl');
       if (tgl) tgl.value = todayISO();
       var sisa = document.getElementById('pinjaman_sisa');
@@ -996,7 +1007,7 @@
       if (e.target.id === 'formModalPinjaman') closeFormModal('formModalPinjaman');
     });
 
-    document.getElementById('formPinjaman')?.addEventListener('submit', function (e) {
+    document.getElementById('formPinjaman')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       var idAnggota = document.getElementById('pinjaman_id_anggota').value;
       var jumlah = parseNominal(document.getElementById('pinjaman_jumlah').value);
@@ -1027,37 +1038,49 @@
       }
       if (!valid) return;
 
-      var list = getData(STORAGE_KEYS.pinjaman);
-      list.push({
-        id: nextId(list),
-        id_anggota: Number(idAnggota),
-        jumlah_pinjam: jumlah,
-        tenor: tenor,
-        tgl_pinjam: tgl,
-        sisa_angsuran: jumlah,
-        status: 'Lancar',
-      });
-      setData(STORAGE_KEYS.pinjaman, list);
-      closeFormModal('formModalPinjaman');
-      renderPinjamanTable();
-      showToast('Pengajuan pinjaman berhasil dicatat.', 'success');
+      showLoading(true);
+      try {
+        var result = await db().from('pinjaman').insert({
+          id_anggota: Number(idAnggota),
+          jumlah_pinjam: jumlah,
+          tenor: tenor,
+          tgl_pinjam: tgl,
+          sisa_angsuran: jumlah,
+          status: 'Lancar',
+        });
+        if (result.error) throw result.error;
+        await loadAll();
+        closeFormModal('formModalPinjaman');
+        renderPinjamanTable();
+        showToast('Pengajuan pinjaman berhasil dicatat.', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'Gagal mengajukan pinjaman.', 'error');
+      } finally {
+        showLoading(false);
+      }
     });
 
-    tbody.addEventListener('change', function (e) {
+    tbody.addEventListener('change', async function (e) {
       var select = e.target.closest('[data-pinjaman-id]');
       if (!select) return;
       var id = Number(select.getAttribute('data-pinjaman-id'));
       var status = select.value;
-      var list = getData(STORAGE_KEYS.pinjaman);
-      var idx = list.findIndex(function (p) {
-        return p.id === id;
-      });
-      if (idx < 0) return;
-      list[idx].status = status;
-      if (status === 'Lunas') list[idx].sisa_angsuran = 0;
-      setData(STORAGE_KEYS.pinjaman, list);
-      renderPinjamanTable();
-      showToast('Status pinjaman berhasil diperbarui', 'success');
+      var patch = { status: status };
+      if (status === 'Lunas') patch.sisa_angsuran = 0;
+      showLoading(true);
+      try {
+        var result = await db().from('pinjaman').update(patch).eq('id', id);
+        if (result.error) throw result.error;
+        await loadAll();
+        renderPinjamanTable();
+        showToast('Status pinjaman berhasil diperbarui', 'success');
+      } catch (err) {
+        showToast((err && err.message) || 'Gagal memperbarui status.', 'error');
+        await loadAll();
+        renderPinjamanTable();
+      } finally {
+        showLoading(false);
+      }
     });
   }
 
@@ -1065,25 +1088,25 @@
   function initLaporanPage() {
     if (!document.getElementById('laporanKpi')) return;
 
-    var anggota = getData(STORAGE_KEYS.anggota);
-    var simpanan = getData(STORAGE_KEYS.simpanan);
-    var pinjaman = getData(STORAGE_KEYS.pinjaman);
+    var anggota = getData('anggota');
+    var simpanan = getData('simpanan');
+    var pinjaman = getData('pinjaman');
     var periode = new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     var periodeEl = document.getElementById('laporanPeriodePrint');
     if (periodeEl) periodeEl.textContent = periode;
 
     var totalSimpanan = simpanan.reduce(function (s, x) {
-      return s + x.jumlah;
+      return s + Number(x.jumlah || 0);
     }, 0);
     var totalPinjaman = pinjaman.reduce(function (s, p) {
-      return s + p.sisa_angsuran;
+      return s + Number(p.sisa_angsuran || 0);
     }, 0);
     var tunggak = pinjaman
       .filter(function (p) {
         return p.status === 'Menunggak';
       })
       .reduce(function (s, p) {
-        return s + p.sisa_angsuran;
+        return s + Number(p.sisa_angsuran || 0);
       }, 0);
 
     document.getElementById('laporanKpi').innerHTML =
@@ -1135,29 +1158,111 @@
     });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
-    initStorage(STORAGE_KEYS.anggota, MOCK_ANGGOTA);
-    initStorage(STORAGE_KEYS.simpanan, MOCK_SIMPANAN);
-    initStorage(STORAGE_KEYS.pinjaman, MOCK_PINJAMAN);
+  function initAnggotaPortal() {
+    var kpi = document.getElementById('anggotaPortalKpi');
+    if (!kpi) return;
+    var profile = window.kspProfile || {};
+    var allAnggota = getData('anggota');
+    var mine = allAnggota.filter(function (a) {
+      return profile.nama && a.nama && a.nama.toLowerCase() === String(profile.nama).toLowerCase();
+    });
+    if (!mine.length && allAnggota.length === 1) mine = allAnggota;
+    var ids = mine.map(function (a) {
+      return a.id;
+    });
+    var simpanan = getData('simpanan').filter(function (s) {
+      return !ids.length || ids.indexOf(s.id_anggota) !== -1;
+    });
+    var pinjaman = getData('pinjaman').filter(function (p) {
+      return !ids.length || ids.indexOf(p.id_anggota) !== -1;
+    });
+    if (ids.length) {
+      simpanan = getData('simpanan').filter(function (s) {
+        return ids.indexOf(s.id_anggota) !== -1;
+      });
+      pinjaman = getData('pinjaman').filter(function (p) {
+        return ids.indexOf(p.id_anggota) !== -1;
+      });
+    }
+    var totalSimpan = simpanan.reduce(function (s, x) {
+      return s + Number(x.jumlah || 0);
+    }, 0);
+    var sisaPinjam = pinjaman.reduce(function (s, p) {
+      return s + Number(p.sisa_angsuran || 0);
+    }, 0);
+    var meta = document.getElementById('anggotaPortalMeta');
+    if (meta) {
+      meta.textContent = mine.length ? mine[0].nama + ' · ' + mine[0].no_anggota : 'Data mengikuti kebijakan RLS akun Anda';
+    }
+    kpi.innerHTML =
+      kpiCard('Total Simpanan', formatRupiah(totalSimpan), simpanan.length + ' transaksi', '', 'green', 'wallet') +
+      kpiCard('Sisa Pinjaman', formatRupiah(sisaPinjam), pinjaman.length + ' kontrak', '', 'gold', 'loan');
+
+    var sb = document.getElementById('anggotaPortalSimpanan');
+    if (sb) {
+      sb.innerHTML = simpanan.length
+        ? simpanan
+            .map(function (s) {
+              return '<tr><td>' + formatDateId(s.tanggal) + '</td><td>' + s.jenis + '</td><td>' + formatRupiah(s.jumlah) + '</td></tr>';
+            })
+            .join('')
+        : '<tr><td colspan="3">Belum ada simpanan.</td></tr>';
+    }
+    var pb = document.getElementById('anggotaPortalPinjaman');
+    if (pb) {
+      pb.innerHTML = pinjaman.length
+        ? pinjaman
+            .map(function (p) {
+              return (
+                '<tr><td>' +
+                formatDateId(p.tgl_pinjam) +
+                '</td><td>' +
+                formatRupiah(p.jumlah_pinjam) +
+                '</td><td>' +
+                p.tenor +
+                ' bln</td><td>' +
+                formatRupiah(p.sisa_angsuran) +
+                '</td><td>' +
+                statusBadge(p.status) +
+                '</td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="5">Belum ada pinjaman.</td></tr>';
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', async function () {
+    try {
+      if (window.kspAuthReady) await window.kspAuthReady;
+    } catch (e) {
+      return;
+    }
+    if (!db()) return;
     initLayout();
+    try {
+      await loadAll();
+    } catch (e) {
+      return;
+    }
+    updateNavAnggotaCount();
     initDashboard();
     initAnggotaPage();
     initFormAnggota();
     initSimpananPage();
     initPinjamanPage();
     initLaporanPage();
+    initAnggotaPortal();
   });
 
   window.KSP = {
-    STORAGE_KEYS,
     getData,
-    setData,
+    loadAll,
     formatRupiah,
     formatDateId,
     initials,
     showToast,
     openConfirm,
     updateNavAnggotaCount,
-    MOCK_ANGGOTA,
   };
 })();

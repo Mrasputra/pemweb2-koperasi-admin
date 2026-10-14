@@ -30,7 +30,7 @@
           <div class="nav__sub"><a href="laporan.html" class="nav__sublink" data-nav="laporan">Rekap Bulanan</a></div>
         </div>
       </nav>
-      <div class="sidebar__footer"><div class="session-card"><span class="session-card__dot"></span>Sesi Aktif (Online)</div></div>
+      <div class="sidebar__footer"><div class="session-card"><span class="session-card__dot"></span>Sesi Aktif (Online)</div><a href="login.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a></div>
     </aside>
 
     <div class="main-wrap">
@@ -38,7 +38,7 @@
         <button type="button" class="header__menu-btn no-print" id="menuToggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
         <nav class="breadcrumb"><a href="dashboard.html">KSP Amanah</a><span class="breadcrumb__sep">›</span><a href="anggota.html">Data Master</a><span class="breadcrumb__sep">›</span><span class="breadcrumb__current">Data Anggota</span></nav>
         <div class="header__search no-print"><svg class="header__search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg><input type="search" placeholder="Cari..."></div>
-        <div class="header__actions no-print"><div class="user-chip"><div class="user-chip__avatar">BS</div><div class="user-chip__text"><div class="user-chip__name">Budi Santoso</div></div></div></div>
+        <div class="header__actions no-print"><div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Staff</div></div></div></div>
       </header>
 
       <main class="content">
@@ -106,6 +106,9 @@
     </div>
   </div>
   <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
   <script src="script.js"></script>
 </body>
 </html>

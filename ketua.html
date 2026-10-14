@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard Ketua — KSP Amanah Digital</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body data-page="ketua">
+  <div class="app">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <div class="sidebar__logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+        <div><div class="sidebar__title">KSP Amanah Digital</div><div class="sidebar__subtitle">Panel Ketua</div></div>
+      </div>
+      <nav class="nav">
+        <a href="ketua.html" class="nav__link is-active" data-nav="ketua">Ringkasan</a>
+      </nav>
+      <div class="sidebar__footer">
+        <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
+        <a href="login.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a>
+      </div>
+    </aside>
+    <div class="main-wrap">
+      <header class="header">
+        <button type="button" class="header__menu-btn" id="menuToggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <nav class="breadcrumb"><span class="breadcrumb__current">Dashboard Ketua</span></nav>
+        <div class="header__actions">
+          <div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Ketua</div></div></div>
+        </div>
+      </header>
+      <main class="content">
+        <div class="page-head">
+          <div>
+            <h1 class="page-head__title">Ringkasan Koperasi</h1>
+            <div class="page-head__meta">Tampilan baca untuk pimpinan. Perubahan data dilakukan staff.</div>
+          </div>
+        </div>
+        <div class="kpi-grid" id="dashboardKpi"></div>
+        <div class="chart-grid">
+          <section class="glass-panel chart-panel">
+            <div class="chart-panel__head">
+              <div>
+                <h2 class="chart-panel__title">Tren Simpanan Bulanan</h2>
+                <p class="chart-panel__desc">Estimasi 6 bulan (Wajib &amp; Sukarela)</p>
+              </div>
+            </div>
+            <div class="chart-wrap"><canvas id="chartSimpanan"></canvas></div>
+            <div class="chart-stats">
+              <div><div class="chart-stat__label">Rata-rata Simpanan</div><div class="chart-stat__value" id="statAvg">—</div></div>
+              <div><div class="chart-stat__label">Arus Masuk</div><div class="chart-stat__value" id="statInflow">—</div></div>
+              <div><div class="chart-stat__label">Total Transaksi</div><div class="chart-stat__value" id="statTx">—</div></div>
+            </div>
+          </section>
+          <section class="glass-panel chart-panel chart-panel--split">
+            <div class="chart-panel__head">
+              <div>
+                <h2 class="chart-panel__title">Status Pinjaman</h2>
+                <p class="chart-panel__desc">Kolektibilitas portofolio</p>
+              </div>
+            </div>
+            <div class="donut-row">
+              <div class="chart-wrap chart-wrap--donut"><canvas id="chartPinjaman"></canvas></div>
+              <div class="legend-list" id="donutLegend"></div>
+            </div>
+          </section>
+        </div>
+        <section class="glass-panel table-panel">
+          <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Aktivitas Simpanan Terbaru</h2></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>ID</th><th>Nama Anggota</th><th>Jenis</th><th>Nominal</th><th>Tanggal</th><th>Status</th></tr></thead>
+              <tbody id="dashboardRecentTx"></tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+      <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

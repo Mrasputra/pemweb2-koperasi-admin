@@ -422,6 +422,8 @@
 
     var lineCanvas = document.getElementById('chartSimpanan');
     if (lineCanvas && typeof Chart !== 'undefined') {
+      var existingLine = typeof Chart.getChart === 'function' ? Chart.getChart(lineCanvas) : null;
+      if (existingLine) existingLine.destroy();
       new Chart(lineCanvas, {
         type: 'line',
         data: {
@@ -445,7 +447,7 @@
             },
           ],
         },
-        options: chartDarkOptions(),
+        options: chartLineOptions(),
       });
     }
 
@@ -461,6 +463,8 @@
 
     var donutCanvas = document.getElementById('chartPinjaman');
     if (donutCanvas && typeof Chart !== 'undefined') {
+      var existingDonut = typeof Chart.getChart === 'function' ? Chart.getChart(donutCanvas) : null;
+      if (existingDonut) existingDonut.destroy();
       new Chart(donutCanvas, {
         type: 'doughnut',
         data: {
@@ -468,17 +472,12 @@
           datasets: [
             {
               data: [lancar, menunggak, lunas],
-              backgroundColor: ['#00d4ff', '#ef4444', '#4ade80'],
+              backgroundColor: ['#22d3ee', '#ef4444', '#4ade80'],
               borderWidth: 0,
             },
           ],
         },
-        options: Object.assign({}, chartDarkOptions(), {
-          cutout: '68%',
-          plugins: {
-            legend: { display: false },
-          },
-        }),
+        options: chartDonutOptions(),
       });
     }
 
@@ -504,29 +503,40 @@
     }
   }
 
-  function chartDarkOptions() {
+  function chartLineOptions() {
     return {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
         x: {
-          ticks: { color: '#94a3b8' },
-          grid: { color: 'rgba(255,255,255,0.06)' },
+          ticks: { color: '#cbd5e1' },
+          grid: { color: 'rgba(255,255,255,0.08)' },
         },
         y: {
           ticks: {
-            color: '#94a3b8',
+            color: '#cbd5e1',
             callback: function (v) {
               return (v / 1e6).toFixed(0) + ' jt';
             },
           },
-          grid: { color: 'rgba(255,255,255,0.06)' },
+          grid: { color: 'rgba(255,255,255,0.08)' },
         },
       },
       plugins: {
         legend: {
-          labels: { color: '#cbd5e1' },
+          labels: { color: '#e2e8f0' },
         },
+      },
+    };
+  }
+
+  function chartDonutOptions() {
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      cutout: '68%',
+      plugins: {
+        legend: { display: false },
       },
     };
   }
@@ -612,6 +622,8 @@
 
     var filtered = filterAnggotaList();
     var total = filtered.length;
+    var pages = Math.ceil(total / anggotaState.perPage) || 1;
+    if (anggotaState.page > pages) anggotaState.page = pages;
     var start = (anggotaState.page - 1) * anggotaState.perPage;
     var pageItems = filtered.slice(start, start + anggotaState.perPage);
 
@@ -666,7 +678,6 @@
     }
 
     if (pag) {
-      var pages = Math.ceil(total / anggotaState.perPage) || 1;
       var html = '';
       for (var i = 1; i <= Math.min(pages, 5); i++) {
         html +=
@@ -780,6 +791,15 @@
     if (!no_anggota) {
       setFieldError('no_anggota', 'No. anggota wajib diisi.');
       valid = false;
+    } else {
+      var currentId = Number(document.getElementById('anggotaId').value) || 0;
+      var duplicate = getData(STORAGE_KEYS.anggota).some(function (a) {
+        return a.no_anggota.toLowerCase() === no_anggota.toLowerCase() && a.id !== currentId;
+      });
+      if (duplicate) {
+        setFieldError('no_anggota', 'No. anggota sudah terpakai.');
+        valid = false;
+      }
     }
     return valid;
   }

@@ -253,12 +253,20 @@
     });
     var simpanan = filters.includeSimpanan
       ? data.simpanan.filter(function (s) {
-          return idSet[s.id_anggota] && inRange(s.tanggal, filters.dari, filters.sampai);
+          return (
+            (!s.status || s.status === 'Disetujui') &&
+            idSet[s.id_anggota] &&
+            inRange(s.tanggal, filters.dari, filters.sampai)
+          );
         })
       : [];
     var pinjaman = filters.includePinjaman
       ? data.pinjaman.filter(function (p) {
-          return idSet[p.id_anggota] && inRange(p.tgl_pinjam, filters.dari, filters.sampai);
+          return (
+            (p.status === 'Lancar' || p.status === 'Menunggak' || p.status === 'Lunas') &&
+            idSet[p.id_anggota] &&
+            inRange(p.tgl_pinjam, filters.dari, filters.sampai)
+          );
         })
       : [];
 

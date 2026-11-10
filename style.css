@@ -849,6 +849,33 @@ textarea {
   margin-bottom: 1rem;
 }
 
+.kpi-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.profile-card {
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.profile-card__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 1.25rem;
+}
+
+.profile-card__label {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  margin-bottom: 0.2rem;
+}
+
+.profile-card__value {
+  font-weight: 600;
+  color: var(--text-primary);
+  word-break: break-word;
+}
+
 .kpi-card {
   padding: 1rem 1.1rem 1.05rem;
   position: relative;
@@ -1910,7 +1937,8 @@ textarea {
 /* ——— Responsive ——— */
 
 @media (max-width: 1200px) {
-  .kpi-grid {
+  .kpi-grid,
+  .kpi-grid--3 {
     grid-template-columns: repeat(2, 1fr);
   }
 
@@ -1969,7 +1997,9 @@ textarea {
     display: none;
   }
 
-  .kpi-grid {
+  .kpi-grid,
+  .kpi-grid--3,
+  .profile-card__grid {
     grid-template-columns: 1fr;
   }
 

@@ -11,7 +11,7 @@
   };
 
   var ROLE_PAGES = {
-    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html'],
+    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html', 'pengajuan.html'],
     ketua: ['ketua.html'],
     anggota: ['anggota-dashboard.html'],
   };
@@ -202,6 +202,7 @@
       return null;
     }
     window.kspProfile = profile;
+    window.kspUserId = session.user.id;
     fillUserHeader(profile);
     bindLogout();
     return profile;

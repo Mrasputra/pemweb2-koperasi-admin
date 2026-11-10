@@ -91,11 +91,12 @@
   /* ——— Confirm modal ——— */
   let confirmResolve = null;
 
-  function openConfirm(title, text) {
+  function openConfirm(title, text, okLabel) {
     return new Promise(function (resolve) {
       const backdrop = document.getElementById('confirmModal');
       const titleEl = document.getElementById('confirmModalTitle');
       const textEl = document.getElementById('confirmModalText');
+      const okBtn = document.getElementById('confirmModalOk');
       if (!backdrop) {
         resolve(window.confirm(text || title));
         return;
@@ -103,6 +104,7 @@
       confirmResolve = resolve;
       if (titleEl) titleEl.textContent = title || 'Konfirmasi';
       if (textEl) textEl.textContent = text || 'Apakah Anda yakin?';
+      if (okBtn && okLabel) okBtn.textContent = okLabel;
       backdrop.classList.add('is-open');
       backdrop.setAttribute('aria-hidden', 'false');
     });
@@ -200,6 +202,51 @@
     const el = document.getElementById('navAnggotaCount');
     if (!el) return;
     el.textContent = getData('anggota').length.toLocaleString('id-ID');
+  }
+
+  function pendingPengajuanCount() {
+    var sim = getData('simpanan').filter(function (s) {
+      return s.status === 'Menunggu';
+    }).length;
+    var pin = getData('pinjaman').filter(function (p) {
+      return p.status === 'Diajukan';
+    }).length;
+    return sim + pin;
+  }
+
+  function updateNavPengajuanCount() {
+    document.querySelectorAll('#navPengajuanCount').forEach(function (el) {
+      el.textContent = String(pendingPengajuanCount());
+    });
+  }
+
+  function isSimpananCounted(s) {
+    return !s.status || s.status === 'Disetujui';
+  }
+
+  function isPinjamanCounted(p) {
+    return p.status === 'Lancar' || p.status === 'Menunggak' || p.status === 'Lunas';
+  }
+
+  function isPinjamanAktif(p) {
+    return p.status === 'Lancar' || p.status === 'Menunggak';
+  }
+
+  function isPinjamanApproved(p) {
+    return isPinjamanAktif(p) || p.status === 'Lunas';
+  }
+
+  function supabaseError(err) {
+    if (!err) return 'Terjadi kesalahan.';
+    return err.message || err.error_description || err.details || String(err);
+  }
+
+  async function updateById(table, id, patch) {
+    var result = await db().from(table).update(patch).eq('id', id).select('id');
+    if (result.error) throw result.error;
+    var n = Array.isArray(result.data) ? result.data.length : 0;
+    if (!n) throw new Error('Tidak ada baris yang berubah.');
+    return n;
   }
 
   function findAnggota(id) {
@@ -302,15 +349,27 @@
     var map = {
       Aktif: 'success',
       Nonaktif: 'muted',
+      Menunggu: 'warning',
+      Diajukan: 'warning',
+      Disetujui: 'success',
       Lancar: 'cyan',
       Menunggak: 'danger',
       Lunas: 'success',
+      Ditolak: 'danger',
       Selesai: 'success',
       Tertunda: 'warning',
     };
     var cls = map[status] || 'muted';
     var dot = cls === 'success' || cls === 'muted' ? '<span class="badge__dot"></span>' : '';
-    return '<span class="badge badge--' + cls + '">' + dot + status + '</span>';
+    return '<span class="badge badge--' + cls + '">' + dot + (status || '—') + '</span>';
+  }
+
+  function statusCell(status) {
+    var html = statusBadge(status);
+    if (status === 'Menunggu' || status === 'Diajukan') {
+      html += '<div class="cell-user__sub">Menunggu persetujuan pengurus</div>';
+    }
+    return html;
   }
 
   /* ——— Dashboard ——— */
@@ -341,17 +400,17 @@
 
       var anggota = getData('anggota');
       var simpanan = getData('simpanan').filter(function (s) {
-        return inDateRange(s.tanggal, from || null, to || null);
+        return isSimpananCounted(s) && inDateRange(s.tanggal, from || null, to || null);
       });
       var pinjaman = getData('pinjaman').filter(function (p) {
-        return inDateRange(p.tgl_pinjam, from || null, to || null);
+        return isPinjamanCounted(p) && inDateRange(p.tgl_pinjam, from || null, to || null);
       });
 
       var totalSimpanan = simpanan.reduce(function (s, x) {
         return s + Number(x.jumlah || 0);
       }, 0);
       var pinjamanAktif = pinjaman.filter(function (p) {
-        return p.status !== 'Lunas';
+        return isPinjamanAktif(p);
       });
       var totalPinjaman = pinjamanAktif.reduce(function (s, p) {
         return s + Number(p.sisa_angsuran || 0);
@@ -449,7 +508,7 @@
           '</td><td>' +
           formatDateId(s.tanggal) +
           '</td><td>' +
-          statusBadge('Selesai') +
+          statusBadge(s.status || 'Disetujui') +
           '</td></tr>'
         );
       });
@@ -922,7 +981,10 @@
     var tbody = document.getElementById('simpananTableBody');
     if (!tbody) return;
     var anggota = getData('anggota');
-    var rows = getData('simpanan');
+    var filter = (document.getElementById('simpananStatusFilter') || {}).value || '';
+    var rows = getData('simpanan').filter(function (s) {
+      return !filter || s.status === filter;
+    });
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="6">Belum ada transaksi simpanan.</td></tr>';
       return;
@@ -950,7 +1012,7 @@
           '</td><td>' +
           formatDateId(s.tanggal) +
           '</td><td>' +
-          statusBadge('Selesai') +
+          statusCell(s.status || 'Disetujui') +
           '</td></tr>'
         );
       })
@@ -964,6 +1026,7 @@
     renderSimpananTable();
     fillAktifAnggotaSelect(document.getElementById('simpanan_id_anggota'));
     bindRupiahInput(document.getElementById('simpanan_jumlah'));
+    document.getElementById('simpananStatusFilter')?.addEventListener('change', renderSimpananTable);
 
     document.getElementById('btnTambahSimpanan')?.addEventListener('click', async function () {
       var form = document.getElementById('formSimpanan');
@@ -1022,14 +1085,16 @@
           jenis: jenis,
           jumlah: jumlah,
           tanggal: tanggal,
+          status: 'Disetujui',
         });
         if (result.error) throw result.error;
         await loadAll();
+        updateNavPengajuanCount();
         closeFormModal('formModalSimpanan');
         renderSimpananTable();
         showToast('Simpanan berhasil dicatat.', 'success');
       } catch (err) {
-        showToast((err && err.message) || 'Gagal menyimpan simpanan.', 'error');
+        showToast(supabaseError(err) || 'Gagal menyimpan simpanan.', 'error');
       } finally {
         showLoading(false);
       }
@@ -1040,7 +1105,10 @@
     var tbody = document.getElementById('pinjamanTableBody');
     if (!tbody) return;
     var anggota = getData('anggota');
-    var rows = getData('pinjaman');
+    var filter = (document.getElementById('pinjamanStatusFilter') || {}).value || '';
+    var rows = getData('pinjaman').filter(function (p) {
+      return !filter || p.status === filter;
+    });
     if (!rows.length) {
       tbody.innerHTML = '<tr><td colspan="7">Belum ada transaksi pinjaman.</td></tr>';
       return;
@@ -1050,6 +1118,19 @@
         var ag = anggota.find(function (a) {
           return a.id === p.id_anggota;
         });
+        var statusHtml = isPinjamanApproved(p)
+          ? '<select class="status-select ' +
+            statusSelectClass(p.status) +
+            '" data-pinjaman-id="' +
+            p.id +
+            '" aria-label="Ubah status pinjaman">' +
+            ['Lancar', 'Menunggak', 'Lunas']
+              .map(function (st) {
+                return '<option value="' + st + '"' + (st === p.status ? ' selected' : '') + '>' + st + '</option>';
+              })
+              .join('') +
+            '</select>'
+          : statusCell(p.status);
         return (
           '<tr><td>PJ-' +
           String(p.id).padStart(4, '0') +
@@ -1064,17 +1145,8 @@
           '</td><td>' +
           formatRupiah(p.sisa_angsuran) +
           '</td><td>' +
-          '<select class="status-select ' +
-          statusSelectClass(p.status) +
-          '" data-pinjaman-id="' +
-          p.id +
-          '" aria-label="Ubah status pinjaman">' +
-          ['Lancar', 'Menunggak', 'Lunas']
-            .map(function (st) {
-              return '<option value="' + st + '"' + (st === p.status ? ' selected' : '') + '>' + st + '</option>';
-            })
-            .join('') +
-          '</select></td></tr>'
+          statusHtml +
+          '</td></tr>'
         );
       })
       .join('');
@@ -1087,6 +1159,7 @@
     renderPinjamanTable();
     fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
     bindRupiahInput(document.getElementById('pinjaman_jumlah'));
+    document.getElementById('pinjamanStatusFilter')?.addEventListener('change', renderPinjamanTable);
 
     document.getElementById('pinjaman_jumlah')?.addEventListener('input', function () {
       var sisa = document.getElementById('pinjaman_sisa');
@@ -1136,8 +1209,8 @@
         setFieldError('pinjaman_jumlah', 'Jumlah pinjaman harus lebih dari 0.');
         valid = false;
       }
-      if (!tenor || tenor < 1) {
-        setFieldError('pinjaman_tenor', 'Tenor minimal 1 bulan.');
+      if (!tenor || tenor < 1 || tenor > 60) {
+        setFieldError('pinjaman_tenor', 'Tenor harus 1–60 bulan.');
         valid = false;
       }
       if (!tgl) {
@@ -1158,11 +1231,12 @@
         });
         if (result.error) throw result.error;
         await loadAll();
+        updateNavPengajuanCount();
         closeFormModal('formModalPinjaman');
         renderPinjamanTable();
-        showToast('Pengajuan pinjaman berhasil dicatat.', 'success');
+        showToast('Pinjaman berhasil dicatat.', 'success');
       } catch (err) {
-        showToast((err && err.message) || 'Gagal mengajukan pinjaman.', 'error');
+        showToast(supabaseError(err) || 'Gagal mengajukan pinjaman.', 'error');
       } finally {
         showLoading(false);
       }
@@ -1177,13 +1251,13 @@
       if (status === 'Lunas') patch.sisa_angsuran = 0;
       showLoading(true);
       try {
-        var result = await db().from('pinjaman').update(patch).eq('id', id);
-        if (result.error) throw result.error;
+        await updateById('pinjaman', id, patch);
         await loadAll();
+        updateNavPengajuanCount();
         renderPinjamanTable();
         showToast('Status pinjaman berhasil diperbarui', 'success');
       } catch (err) {
-        showToast((err && err.message) || 'Gagal memperbarui status.', 'error');
+        showToast(supabaseError(err) || 'Gagal memperbarui status.', 'error');
         await loadAll();
         renderPinjamanTable();
       } finally {
@@ -1192,60 +1266,123 @@
     });
   }
 
-  function initAnggotaPortal() {
+  var myAnggotaRecord = null;
+
+  function escapeHtml(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  async function loadMyAnggota() {
+    var uid = window.kspUserId;
+    if (!uid) return null;
+    var result = await db().from('anggota').select('*').eq('user_id', uid).maybeSingle();
+    if (result.error) throw result.error;
+    return result.data || null;
+  }
+
+  function renderAnggotaPortalView() {
     var kpi = document.getElementById('anggotaPortalKpi');
     if (!kpi) return;
-    var profile = window.kspProfile || {};
-    var allAnggota = getData('anggota');
-    var mine = allAnggota.filter(function (a) {
-      return profile.nama && a.nama && a.nama.toLowerCase() === String(profile.nama).toLowerCase();
-    });
-    if (!mine.length && allAnggota.length === 1) mine = allAnggota;
-    var ids = mine.map(function (a) {
-      return a.id;
-    });
+    var mine = myAnggotaRecord;
+    var card = document.getElementById('anggotaProfilCard');
+    var meta = document.getElementById('anggotaPortalMeta');
+
+    if (!mine) {
+      if (card) card.innerHTML = '<p class="page-head__meta">Akun belum terhubung ke data anggota. Hubungi pengurus.</p>';
+      if (meta) meta.textContent = 'Akun belum terhubung ke data anggota';
+      kpi.innerHTML = '';
+      return;
+    }
+
+    if (meta) meta.textContent = mine.nama + ' · ' + mine.no_anggota;
+    if (card) {
+      card.innerHTML =
+        '<h2 class="chart-panel__title" style="margin-bottom: 0.85rem;">Profil Anggota</h2>' +
+        '<div class="profile-card__grid">' +
+        profileField('No. anggota', mine.no_anggota) +
+        profileField('Nama', mine.nama) +
+        profileField('Alamat', mine.alamat) +
+        profileField('No. HP', mine.no_hp) +
+        profileField('Tanggal gabung', formatDateId(mine.tgl_gabung)) +
+        '<div class="profile-card__item"><div class="profile-card__label">Status keanggotaan</div><div class="profile-card__value">' +
+        statusBadge(mine.status) +
+        '</div></div></div>';
+    }
+
     var simpanan = getData('simpanan').filter(function (s) {
-      return !ids.length || ids.indexOf(s.id_anggota) !== -1;
+      return s.id_anggota === mine.id;
     });
     var pinjaman = getData('pinjaman').filter(function (p) {
-      return !ids.length || ids.indexOf(p.id_anggota) !== -1;
+      return p.id_anggota === mine.id;
     });
-    if (ids.length) {
-      simpanan = getData('simpanan').filter(function (s) {
-        return ids.indexOf(s.id_anggota) !== -1;
-      });
-      pinjaman = getData('pinjaman').filter(function (p) {
-        return ids.indexOf(p.id_anggota) !== -1;
-      });
-    }
-    var totalSimpan = simpanan.reduce(function (s, x) {
+    var approvedSim = simpanan.filter(isSimpananCounted);
+    var sumJenis = function (jenis) {
+      return approvedSim.reduce(function (s, x) {
+        return x.jenis === jenis ? s + Number(x.jumlah || 0) : s;
+      }, 0);
+    };
+    var totalSimpan = approvedSim.reduce(function (s, x) {
       return s + Number(x.jumlah || 0);
     }, 0);
-    var sisaPinjam = pinjaman.reduce(function (s, p) {
+    var aktif = pinjaman.filter(isPinjamanAktif);
+    var sisaAktif = aktif.reduce(function (s, p) {
       return s + Number(p.sisa_angsuran || 0);
     }, 0);
-    var meta = document.getElementById('anggotaPortalMeta');
-    if (meta) {
-      meta.textContent = mine.length ? mine[0].nama + ' · ' + mine[0].no_anggota : 'Data mengikuti kebijakan RLS akun Anda';
-    }
+    var pendingSim = simpanan.filter(function (s) {
+      return s.status === 'Menunggu';
+    }).length;
+    var pendingPin = pinjaman.filter(function (p) {
+      return p.status === 'Diajukan';
+    }).length;
+
     kpi.innerHTML =
-      kpiCard('Total Simpanan', formatRupiah(totalSimpan), simpanan.length + ' transaksi', '', 'green', 'wallet') +
-      kpiCard('Sisa Pinjaman', formatRupiah(sisaPinjam), pinjaman.length + ' kontrak', '', 'gold', 'loan');
+      kpiCard(
+        'Total Simpanan',
+        formatRupiah(totalSimpan),
+        'Pokok ' + formatRupiah(sumJenis('Pokok')) + ' · Wajib ' + formatRupiah(sumJenis('Wajib')) + ' · Sukarela ' + formatRupiah(sumJenis('Sukarela')),
+        '',
+        'green',
+        'wallet'
+      ) +
+      kpiCard('Pinjaman aktif', String(aktif.length), 'Sisa angsuran ' + formatRupiah(sisaAktif), '', 'gold', 'loan') +
+      kpiCard('Pengajuan menunggu', String(pendingSim + pendingPin), pendingSim + ' simpanan · ' + pendingPin + ' pinjaman', '', 'cyan', 'alert');
 
     var sb = document.getElementById('anggotaPortalSimpanan');
     if (sb) {
       sb.innerHTML = simpanan.length
         ? simpanan
+            .slice()
+            .sort(function (a, b) {
+              return new Date(b.tanggal) - new Date(a.tanggal);
+            })
             .map(function (s) {
-              return '<tr><td>' + formatDateId(s.tanggal) + '</td><td>' + s.jenis + '</td><td>' + formatRupiah(s.jumlah) + '</td></tr>';
+              return (
+                '<tr><td>' +
+                formatDateId(s.tanggal) +
+                '</td><td>' +
+                escapeHtml(s.jenis) +
+                '</td><td>' +
+                formatRupiah(s.jumlah) +
+                '</td><td>' +
+                statusCell(s.status || 'Disetujui') +
+                '</td></tr>'
+              );
             })
             .join('')
-        : '<tr><td colspan="3">Belum ada simpanan.</td></tr>';
+        : '<tr><td colspan="4">Belum ada simpanan.</td></tr>';
     }
     var pb = document.getElementById('anggotaPortalPinjaman');
     if (pb) {
       pb.innerHTML = pinjaman.length
         ? pinjaman
+            .slice()
+            .sort(function (a, b) {
+              return new Date(b.tgl_pinjam) - new Date(a.tgl_pinjam);
+            })
             .map(function (p) {
               return (
                 '<tr><td>' +
@@ -1257,13 +1394,287 @@
                 ' bln</td><td>' +
                 formatRupiah(p.sisa_angsuran) +
                 '</td><td>' +
-                statusBadge(p.status) +
+                statusCell(p.status) +
                 '</td></tr>'
               );
             })
             .join('')
         : '<tr><td colspan="5">Belum ada pinjaman.</td></tr>';
     }
+  }
+
+  function profileField(label, value) {
+    return (
+      '<div class="profile-card__item"><div class="profile-card__label">' +
+      escapeHtml(label) +
+      '</div><div class="profile-card__value">' +
+      escapeHtml(value || '—') +
+      '</div></div>'
+    );
+  }
+
+  function initAnggotaPortal() {
+    var kpi = document.getElementById('anggotaPortalKpi');
+    if (!kpi) return;
+
+    bindRupiahInput(document.getElementById('ags_simpanan_jumlah'));
+    bindRupiahInput(document.getElementById('ags_pinjaman_jumlah'));
+
+    document.getElementById('btnAjukanSimpananAnggota')?.addEventListener('click', function () {
+      if (!myAnggotaRecord) {
+        showToast('Akun belum terhubung ke data anggota. Hubungi pengurus.', 'error');
+        return;
+      }
+      var form = document.getElementById('formSimpananAnggota');
+      form?.reset();
+      ['ags_simpanan_jenis', 'ags_simpanan_jumlah', 'ags_simpanan_tanggal'].forEach(function (name) {
+        setFieldError(name, '');
+      });
+      var tgl = document.getElementById('ags_simpanan_tanggal');
+      if (tgl) tgl.value = todayISO();
+      openFormModal('formModalSimpananAnggota');
+    });
+    document.getElementById('formModalSimpananAnggotaCancel')?.addEventListener('click', function () {
+      closeFormModal('formModalSimpananAnggota');
+    });
+    document.getElementById('formModalSimpananAnggota')?.addEventListener('click', function (e) {
+      if (e.target.id === 'formModalSimpananAnggota') closeFormModal('formModalSimpananAnggota');
+    });
+
+    document.getElementById('btnAjukanPinjamanAnggota')?.addEventListener('click', function () {
+      if (!myAnggotaRecord) {
+        showToast('Akun belum terhubung ke data anggota. Hubungi pengurus.', 'error');
+        return;
+      }
+      var form = document.getElementById('formPinjamanAnggota');
+      form?.reset();
+      ['ags_pinjaman_jumlah', 'ags_pinjaman_tenor', 'ags_pinjaman_tgl'].forEach(function (name) {
+        setFieldError(name, '');
+      });
+      var tgl = document.getElementById('ags_pinjaman_tgl');
+      if (tgl) tgl.value = todayISO();
+      openFormModal('formModalPinjamanAnggota');
+    });
+    document.getElementById('formModalPinjamanAnggotaCancel')?.addEventListener('click', function () {
+      closeFormModal('formModalPinjamanAnggota');
+    });
+    document.getElementById('formModalPinjamanAnggota')?.addEventListener('click', function (e) {
+      if (e.target.id === 'formModalPinjamanAnggota') closeFormModal('formModalPinjamanAnggota');
+    });
+
+    document.getElementById('formSimpananAnggota')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!myAnggotaRecord) {
+        showToast('Akun belum terhubung ke data anggota. Hubungi pengurus.', 'error');
+        return;
+      }
+      var jenis = document.getElementById('ags_simpanan_jenis').value;
+      var jumlah = parseNominal(document.getElementById('ags_simpanan_jumlah').value);
+      var tanggal = document.getElementById('ags_simpanan_tanggal').value;
+      var valid = true;
+      setFieldError('ags_simpanan_jenis', '');
+      setFieldError('ags_simpanan_jumlah', '');
+      setFieldError('ags_simpanan_tanggal', '');
+      if (!jenis) {
+        setFieldError('ags_simpanan_jenis', 'Jenis simpanan wajib dipilih.');
+        valid = false;
+      }
+      if (jumlah <= 0) {
+        setFieldError('ags_simpanan_jumlah', 'Jumlah harus lebih dari 0.');
+        valid = false;
+      }
+      if (!tanggal) {
+        setFieldError('ags_simpanan_tanggal', 'Tanggal wajib diisi.');
+        valid = false;
+      }
+      if (!valid) return;
+      showLoading(true);
+      try {
+        var result = await db().from('simpanan').insert({
+          id_anggota: myAnggotaRecord.id,
+          jenis: jenis,
+          jumlah: jumlah,
+          tanggal: tanggal,
+          status: 'Menunggu',
+        });
+        if (result.error) throw result.error;
+        await loadAll();
+        closeFormModal('formModalSimpananAnggota');
+        renderAnggotaPortalView();
+        showToast('Pengajuan simpanan terkirim. Menunggu persetujuan pengurus.', 'success');
+      } catch (err) {
+        showToast(supabaseError(err), 'error');
+      } finally {
+        showLoading(false);
+      }
+    });
+
+    document.getElementById('formPinjamanAnggota')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!myAnggotaRecord) {
+        showToast('Akun belum terhubung ke data anggota. Hubungi pengurus.', 'error');
+        return;
+      }
+      var jumlah = parseNominal(document.getElementById('ags_pinjaman_jumlah').value);
+      var tenor = Number(document.getElementById('ags_pinjaman_tenor').value);
+      var tgl = document.getElementById('ags_pinjaman_tgl').value;
+      var valid = true;
+      setFieldError('ags_pinjaman_jumlah', '');
+      setFieldError('ags_pinjaman_tenor', '');
+      setFieldError('ags_pinjaman_tgl', '');
+      if (jumlah <= 0) {
+        setFieldError('ags_pinjaman_jumlah', 'Jumlah harus lebih dari 0.');
+        valid = false;
+      }
+      if (!tenor || tenor < 1 || tenor > 60) {
+        setFieldError('ags_pinjaman_tenor', 'Tenor harus 1–60 bulan.');
+        valid = false;
+      }
+      if (!tgl) {
+        setFieldError('ags_pinjaman_tgl', 'Tanggal pinjam wajib diisi.');
+        valid = false;
+      }
+      if (!valid) return;
+      showLoading(true);
+      try {
+        var result = await db().from('pinjaman').insert({
+          id_anggota: myAnggotaRecord.id,
+          jumlah_pinjam: jumlah,
+          tenor: tenor,
+          tgl_pinjam: tgl,
+          sisa_angsuran: jumlah,
+          status: 'Diajukan',
+        });
+        if (result.error) throw result.error;
+        await loadAll();
+        closeFormModal('formModalPinjamanAnggota');
+        renderAnggotaPortalView();
+        showToast('Pengajuan pinjaman terkirim. Menunggu persetujuan pengurus.', 'success');
+      } catch (err) {
+        showToast(supabaseError(err), 'error');
+      } finally {
+        showLoading(false);
+      }
+    });
+
+    loadMyAnggota()
+      .then(function (row) {
+        myAnggotaRecord = row;
+        renderAnggotaPortalView();
+      })
+      .catch(function (err) {
+        showToast(supabaseError(err), 'error');
+        renderAnggotaPortalView();
+      });
+  }
+
+  function renderPengajuanTables() {
+    var simBody = document.getElementById('pengajuanSimpananBody');
+    var pinBody = document.getElementById('pengajuanPinjamanBody');
+    if (!simBody && !pinBody) return;
+    var anggota = getData('anggota');
+    function findAg(id) {
+      return anggota.find(function (a) {
+        return a.id === id;
+      });
+    }
+    if (simBody) {
+      var simRows = getData('simpanan').filter(function (s) {
+        return s.status === 'Menunggu';
+      });
+      simBody.innerHTML = simRows.length
+        ? simRows
+            .map(function (s) {
+              var ag = findAg(s.id_anggota);
+              return (
+                '<tr><td>' +
+                escapeHtml(ag && ag.nama ? ag.nama : '—') +
+                '</td><td>' +
+                escapeHtml(ag && ag.no_anggota ? ag.no_anggota : '—') +
+                '</td><td>' +
+                escapeHtml(s.jenis) +
+                '</td><td>' +
+                formatRupiah(s.jumlah) +
+                '</td><td>' +
+                formatDateId(s.tanggal) +
+                '</td><td><div class="table-actions">' +
+                '<button type="button" class="btn btn--primary btn--sm" data-approve-simpanan="' +
+                s.id +
+                '">Setujui</button>' +
+                '<button type="button" class="btn btn--danger btn--sm" data-reject-simpanan="' +
+                s.id +
+                '">Tolak</button></div></td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="6">Tidak ada pengajuan simpanan.</td></tr>';
+    }
+    if (pinBody) {
+      var pinRows = getData('pinjaman').filter(function (p) {
+        return p.status === 'Diajukan';
+      });
+      pinBody.innerHTML = pinRows.length
+        ? pinRows
+            .map(function (p) {
+              var ag = findAg(p.id_anggota);
+              return (
+                '<tr><td>' +
+                escapeHtml(ag && ag.nama ? ag.nama : '—') +
+                '</td><td>' +
+                escapeHtml(ag && ag.no_anggota ? ag.no_anggota : '—') +
+                '</td><td>' +
+                formatRupiah(p.jumlah_pinjam) +
+                '</td><td>' +
+                p.tenor +
+                ' bln</td><td>' +
+                formatDateId(p.tgl_pinjam) +
+                '</td><td><div class="table-actions">' +
+                '<button type="button" class="btn btn--primary btn--sm" data-approve-pinjaman="' +
+                p.id +
+                '">Setujui</button>' +
+                '<button type="button" class="btn btn--danger btn--sm" data-reject-pinjaman="' +
+                p.id +
+                '">Tolak</button></div></td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="6">Tidak ada pengajuan pinjaman.</td></tr>';
+    }
+  }
+
+  function initPengajuanPage() {
+    var rootSim = document.getElementById('pengajuanSimpananBody');
+    var rootPin = document.getElementById('pengajuanPinjamanBody');
+    if (!rootSim && !rootPin) return;
+    renderPengajuanTables();
+
+    async function decide(table, id, status, label) {
+      var ok = await openConfirm('Konfirmasi ' + label, 'Ubah status menjadi ' + status + '?', 'Ya, Lanjutkan');
+      if (!ok) return;
+      showLoading(true);
+      try {
+        await updateById(table, id, { status: status });
+        await loadAll();
+        updateNavPengajuanCount();
+        renderPengajuanTables();
+        showToast('Pengajuan berhasil di' + label.toLowerCase() + '.', 'success');
+      } catch (err) {
+        showToast(supabaseError(err), 'error');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    document.addEventListener('click', function (e) {
+      var approveS = e.target.closest('[data-approve-simpanan]');
+      var rejectS = e.target.closest('[data-reject-simpanan]');
+      var approveP = e.target.closest('[data-approve-pinjaman]');
+      var rejectP = e.target.closest('[data-reject-pinjaman]');
+      if (approveS) decide('simpanan', Number(approveS.getAttribute('data-approve-simpanan')), 'Disetujui', 'Setujui');
+      else if (rejectS) decide('simpanan', Number(rejectS.getAttribute('data-reject-simpanan')), 'Ditolak', 'Tolak');
+      else if (approveP) decide('pinjaman', Number(approveP.getAttribute('data-approve-pinjaman')), 'Lancar', 'Setujui');
+      else if (rejectP) decide('pinjaman', Number(rejectP.getAttribute('data-reject-pinjaman')), 'Ditolak', 'Tolak');
+    });
   }
 
   document.addEventListener('DOMContentLoaded', async function () {
@@ -1280,11 +1691,13 @@
       return;
     }
     updateNavAnggotaCount();
+    updateNavPengajuanCount();
     initDashboard();
     initAnggotaPage();
     initFormAnggota();
     initSimpananPage();
     initPinjamanPage();
+    initPengajuanPage();
     initAnggotaPortal();
   });
 
@@ -1297,5 +1710,6 @@
     showToast,
     openConfirm,
     updateNavAnggotaCount,
+    updateNavPengajuanCount,
   };
 })();

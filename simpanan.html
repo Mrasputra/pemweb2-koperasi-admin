@@ -21,6 +21,7 @@
           <button type="button" class="nav__group-toggle" aria-expanded="true">Transaksi</button>
           <div class="nav__sub"><a href="simpanan.html" class="nav__sublink" data-nav="simpanan">Simpanan</a><a href="pinjaman.html" class="nav__sublink" data-nav="pinjaman">Pinjaman</a></div>
         </div>
+        <a href="pengajuan.html" class="nav__link" data-nav="pengajuan">Pengajuan <span class="nav__badge" id="navPengajuanCount">0</span></a>
         <div class="nav__group">
           <button type="button" class="nav__group-toggle" aria-expanded="false">Laporan</button>
           <div class="nav__sub"><a href="laporan.html" class="nav__sublink" data-nav="laporan">Rekap Bulanan</a></div>
@@ -45,6 +46,16 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
               Tambah Simpanan
             </button>
+          </div>
+        </div>
+        <div class="filter-bar no-print">
+          <div class="select-wrap">
+            <select id="simpananStatusFilter" aria-label="Filter status simpanan">
+              <option value="">Semua status</option>
+              <option value="Menunggu">Menunggu</option>
+              <option value="Disetujui">Disetujui</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
           </div>
         </div>
         <section class="glass-panel table-panel">

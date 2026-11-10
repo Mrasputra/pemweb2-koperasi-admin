@@ -21,6 +21,7 @@
           <button type="button" class="nav__group-toggle" aria-expanded="true">Transaksi</button>
           <div class="nav__sub"><a href="simpanan.html" class="nav__sublink" data-nav="simpanan">Simpanan</a><a href="pinjaman.html" class="nav__sublink" data-nav="pinjaman">Pinjaman</a></div>
         </div>
+        <a href="pengajuan.html" class="nav__link" data-nav="pengajuan">Pengajuan <span class="nav__badge" id="navPengajuanCount">0</span></a>
         <div class="nav__group">
           <button type="button" class="nav__group-toggle" aria-expanded="false">Laporan</button>
           <div class="nav__sub"><a href="laporan.html" class="nav__sublink" data-nav="laporan">Rekap Bulanan</a></div>
@@ -45,6 +46,18 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
               Ajukan Pinjaman
             </button>
+          </div>
+        </div>
+        <div class="filter-bar no-print">
+          <div class="select-wrap">
+            <select id="pinjamanStatusFilter" aria-label="Filter status pinjaman">
+              <option value="">Semua status</option>
+              <option value="Diajukan">Diajukan</option>
+              <option value="Lancar">Lancar</option>
+              <option value="Menunggak">Menunggak</option>
+              <option value="Lunas">Lunas</option>
+              <option value="Ditolak">Ditolak</option>
+            </select>
           </div>
         </div>
         <section class="glass-panel table-panel">
@@ -73,7 +86,7 @@
   <div class="modal-backdrop" id="formModalPinjaman" role="dialog" aria-modal="true" aria-labelledby="formModalPinjamanTitle" aria-hidden="true">
     <div class="glass-panel modal modal--form">
       <h2 class="modal__title" id="formModalPinjamanTitle">Ajukan Pinjaman</h2>
-      <p class="modal__text">Catat pengajuan pinjaman anggota. Status awal: Lancar.</p>
+      <p class="modal__text">Catat pinjaman yang sudah disalurkan staff. Status awal: Lancar.</p>
       <form id="formPinjaman" novalidate>
         <div class="form-group">
           <label class="form-label" for="pinjaman_id_anggota">Anggota <span>*</span></label>
@@ -89,7 +102,7 @@
         </div>
         <div class="form-group">
           <label class="form-label" for="pinjaman_tenor">Tenor (bulan) <span>*</span></label>
-          <input class="form-input" type="number" id="pinjaman_tenor" name="pinjaman_tenor" min="1" placeholder="Contoh: 12" required>
+          <input class="form-input" type="number" id="pinjaman_tenor" name="pinjaman_tenor" min="1" max="60" placeholder="Contoh: 12" required>
           <span class="form-error" data-error="pinjaman_tenor"></span>
         </div>
         <div class="form-group">

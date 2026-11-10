@@ -215,6 +215,40 @@
     return d.getFullYear() + '-' + month + '-' + day;
   }
 
+  function firstOfMonthISO() {
+    var d = new Date();
+    var month = String(d.getMonth() + 1).padStart(2, '0');
+    return d.getFullYear() + '-' + month + '-01';
+  }
+
+  function inDateRange(iso, from, to) {
+    if (!from && !to) return true;
+    if (!iso) return false;
+    var d = String(iso).slice(0, 10);
+    if (from && d < from) return false;
+    if (to && d > to) return false;
+    return true;
+  }
+
+  function listMonths(from, to) {
+    var end = to ? new Date(to + 'T00:00:00') : new Date();
+    var start;
+    if (from) {
+      start = new Date(from + 'T00:00:00');
+    } else {
+      start = new Date(end.getFullYear(), end.getMonth() - 5, 1);
+    }
+    start = new Date(start.getFullYear(), start.getMonth(), 1);
+    var last = new Date(end.getFullYear(), end.getMonth(), 1);
+    var months = [];
+    var cur = start;
+    while (cur <= last) {
+      months.push(cur.getFullYear() + '-' + String(cur.getMonth() + 1).padStart(2, '0'));
+      cur = new Date(cur.getFullYear(), cur.getMonth() + 1, 1);
+    }
+    return months.length ? months : [todayISO().slice(0, 7)];
+  }
+
   function parseNominal(value) {
     return Number(String(value || '').replace(/[^\d]/g, '')) || 0;
   }
@@ -284,35 +318,69 @@
     var kpiEl = document.getElementById('dashboardKpi');
     if (!kpiEl) return;
 
-    var anggota = getData('anggota');
-    var simpanan = getData('simpanan');
-    var pinjaman = getData('pinjaman');
+    var fromEl = document.getElementById('ketuaFilterDari');
+    var toEl = document.getElementById('ketuaFilterSampai');
+    var applyBtn = document.getElementById('ketuaFilterTerapkan');
+    var errEl = document.getElementById('ketuaFilterError');
+    var hasFilter = Boolean(fromEl && toEl);
 
-    var totalSimpanan = simpanan.reduce(function (s, x) {
-      return s + Number(x.jumlah || 0);
-    }, 0);
-    var pinjamanAktif = pinjaman.filter(function (p) {
-      return p.status !== 'Lunas';
-    });
-    var totalPinjaman = pinjamanAktif.reduce(function (s, p) {
-      return s + Number(p.sisa_angsuran || 0);
-    }, 0);
-    var tunggak = pinjaman.filter(function (p) {
-      return p.status === 'Menunggak';
-    });
-    var totalTunggak = tunggak.reduce(function (s, p) {
-      return s + Number(p.sisa_angsuran || 0);
-    }, 0);
-    var rasio = totalPinjaman ? ((totalTunggak / totalPinjaman) * 100).toFixed(1) : '0';
+    function render() {
+      var from = hasFilter ? fromEl.value : '';
+      var to = hasFilter ? toEl.value : '';
+      if (hasFilter) {
+        if (!from || !to) {
+          if (errEl) errEl.textContent = 'Tanggal awal dan tanggal akhir wajib diisi.';
+          return;
+        }
+        if (from > to) {
+          if (errEl) errEl.textContent = 'Tanggal awal harus sebelum atau sama dengan tanggal akhir.';
+          return;
+        }
+        if (errEl) errEl.textContent = '';
+      }
 
-    kpiEl.innerHTML =
-      kpiCard('Total Anggota', anggota.length.toLocaleString('id-ID') + ' Orang', '+12 Anggota Baru', 'up', 'cyan', 'users') +
-      kpiCard('Total Simpanan Kas', formatRupiah(totalSimpanan), 'Akumulasi transaksi simpanan', '', 'green', 'wallet') +
-      kpiCard('Pinjaman Berjalan', formatRupiah(totalPinjaman), pinjamanAktif.length + ' pinjaman aktif', '', 'gold', 'loan') +
-      kpiCard('Tunggakan (NPL)', formatRupiah(totalTunggak), 'Rasio ' + rasio + '%', 'down', 'red', 'alert', true);
+      var anggota = getData('anggota');
+      var simpanan = getData('simpanan').filter(function (s) {
+        return inDateRange(s.tanggal, from || null, to || null);
+      });
+      var pinjaman = getData('pinjaman').filter(function (p) {
+        return inDateRange(p.tgl_pinjam, from || null, to || null);
+      });
 
-    renderRecentTransactions(anggota, simpanan, pinjaman);
-    renderCharts(simpanan, pinjaman, totalSimpanan, simpanan.length);
+      var totalSimpanan = simpanan.reduce(function (s, x) {
+        return s + Number(x.jumlah || 0);
+      }, 0);
+      var pinjamanAktif = pinjaman.filter(function (p) {
+        return p.status !== 'Lunas';
+      });
+      var totalPinjaman = pinjamanAktif.reduce(function (s, p) {
+        return s + Number(p.sisa_angsuran || 0);
+      }, 0);
+      var tunggak = pinjaman.filter(function (p) {
+        return p.status === 'Menunggak';
+      });
+      var totalTunggak = tunggak.reduce(function (s, p) {
+        return s + Number(p.sisa_angsuran || 0);
+      }, 0);
+      var rasio = totalPinjaman ? ((totalTunggak / totalPinjaman) * 100).toFixed(1) : '0';
+      var subSimpanan = hasFilter ? 'Pada rentang tanggal terpilih' : 'Akumulasi transaksi simpanan';
+
+      kpiEl.innerHTML =
+        kpiCard('Total Anggota', anggota.length.toLocaleString('id-ID') + ' Orang', anggota.filter(function (a) { return a.status === 'Aktif'; }).length + ' aktif', 'up', 'cyan', 'users') +
+        kpiCard('Total Simpanan Kas', formatRupiah(totalSimpanan), subSimpanan, '', 'green', 'wallet') +
+        kpiCard('Pinjaman Berjalan', formatRupiah(totalPinjaman), pinjamanAktif.length + ' pinjaman aktif', '', 'gold', 'loan') +
+        kpiCard('Tunggakan (NPL)', formatRupiah(totalTunggak), 'Rasio ' + rasio + '%', 'down', 'red', 'alert', true);
+
+      renderRecentTransactions(anggota, simpanan, pinjaman);
+      renderCharts(simpanan, pinjaman, from, to);
+    }
+
+    if (hasFilter) {
+      if (!fromEl.value) fromEl.value = firstOfMonthISO();
+      if (!toEl.value) toEl.value = todayISO();
+      applyBtn?.addEventListener('click', render);
+    }
+    render();
   }
 
   function kpiSvg(kind) {
@@ -392,21 +460,51 @@
     tbody.innerHTML = rows.join('');
   }
 
-  function renderCharts(simpanan, pinjaman, totalSimpanan, txCount) {
-    var months = ['Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt'];
-    var wajib = [42, 48, 51, 55, 58, 62].map(function (v) {
-      return v * 1e6;
+  function renderCharts(simpanan, pinjaman, from, to) {
+    var months = listMonths(from, to);
+    var labels = months.map(function (ym) {
+      var parts = ym.split('-');
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, 1).toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
     });
-    var sukarela = [28, 30, 33, 36, 38, 41].map(function (v) {
-      return v * 1e6;
+
+    function sumJenis(jenis, ym) {
+      return simpanan.reduce(function (s, x) {
+        if (x.jenis !== jenis) return s;
+        if (String(x.tanggal || '').slice(0, 7) !== ym) return s;
+        return s + Number(x.jumlah || 0);
+      }, 0);
+    }
+
+    var pokok = months.map(function (ym) {
+      return sumJenis('Pokok', ym);
     });
+    var wajib = months.map(function (ym) {
+      return sumJenis('Wajib', ym);
+    });
+    var sukarela = months.map(function (ym) {
+      return sumJenis('Sukarela', ym);
+    });
+
+    var totalSimpanan = simpanan.reduce(function (s, x) {
+      return s + Number(x.jumlah || 0);
+    }, 0);
+    var lastMonth = months[months.length - 1];
+    var inflow = simpanan.reduce(function (s, x) {
+      if (String(x.tanggal || '').slice(0, 7) !== lastMonth) return s;
+      return s + Number(x.jumlah || 0);
+    }, 0);
 
     var avgEl = document.getElementById('statAvg');
     var inflowEl = document.getElementById('statInflow');
     var txEl = document.getElementById('statTx');
     if (avgEl) avgEl.textContent = formatRupiah(Math.round(totalSimpanan / Math.max(simpanan.length, 1)));
-    if (inflowEl) inflowEl.textContent = formatRupiah(simpanan[0]?.jumlah || 0);
-    if (txEl) txEl.textContent = txCount + ' transaksi';
+    if (inflowEl) inflowEl.textContent = formatRupiah(inflow);
+    if (txEl) txEl.textContent = simpanan.length + ' transaksi';
+
+    var desc = document.getElementById('chartSimpananDesc');
+    if (desc && from && to) {
+      desc.textContent = 'Periode ' + formatDateId(from) + ' s.d. ' + formatDateId(to);
+    }
 
     var lineCanvas = document.getElementById('chartSimpanan');
     if (lineCanvas && typeof Chart !== 'undefined') {
@@ -415,8 +513,16 @@
       new Chart(lineCanvas, {
         type: 'line',
         data: {
-          labels: months,
+          labels: labels,
           datasets: [
+            {
+              label: 'Pokok',
+              data: pokok,
+              borderColor: '#a78bfa',
+              backgroundColor: 'rgba(167, 139, 250, 0.1)',
+              fill: true,
+              tension: 0.35,
+            },
             {
               label: 'Wajib',
               data: wajib,
@@ -504,7 +610,9 @@
           ticks: {
             color: '#cbd5e1',
             callback: function (v) {
-              return (v / 1e6).toFixed(0) + ' jt';
+              if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + ' jt';
+              if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(0) + ' rb';
+              return v;
             },
           },
           grid: { color: 'rgba(255,255,255,0.08)' },
@@ -1084,80 +1192,6 @@
     });
   }
 
-  /* ——— Laporan ——— */
-  function initLaporanPage() {
-    if (!document.getElementById('laporanKpi')) return;
-
-    var anggota = getData('anggota');
-    var simpanan = getData('simpanan');
-    var pinjaman = getData('pinjaman');
-    var periode = new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
-    var periodeEl = document.getElementById('laporanPeriodePrint');
-    if (periodeEl) periodeEl.textContent = periode;
-
-    var totalSimpanan = simpanan.reduce(function (s, x) {
-      return s + Number(x.jumlah || 0);
-    }, 0);
-    var totalPinjaman = pinjaman.reduce(function (s, p) {
-      return s + Number(p.sisa_angsuran || 0);
-    }, 0);
-    var tunggak = pinjaman
-      .filter(function (p) {
-        return p.status === 'Menunggak';
-      })
-      .reduce(function (s, p) {
-        return s + Number(p.sisa_angsuran || 0);
-      }, 0);
-
-    document.getElementById('laporanKpi').innerHTML =
-      kpiCard('Periode', periode, 'Rekap operasional koperasi', '', 'cyan', '') +
-      kpiCard('Total Anggota', String(anggota.length), 'Terdaftar aktif/nonaktif', '', 'green', '') +
-      kpiCard('Total Simpanan', formatRupiah(totalSimpanan), simpanan.length + ' transaksi', '', 'green', '') +
-      kpiCard('Tunggakan', formatRupiah(tunggak), 'Dari portofolio pinjaman', 'down', 'red', '', true);
-
-    var summaryBody = document.querySelector('#laporanSummaryTable tbody');
-    if (summaryBody) {
-      summaryBody.innerHTML =
-        '<tr><td>Total Pinjaman Berjalan</td><td>' +
-        formatRupiah(totalPinjaman) +
-        '</td><td>Sisa pokok + bunga</td></tr>' +
-        '<tr><td>Anggota Aktif</td><td>' +
-        anggota.filter(function (a) {
-          return a.status === 'Aktif';
-        }).length +
-        '</td><td>Status partisipatif</td></tr>' +
-        '<tr><td>Rasio Tunggakan</td><td>' +
-        (totalPinjaman ? ((tunggak / totalPinjaman) * 100).toFixed(1) : 0) +
-        '%</td><td>Indikator risiko</td></tr>';
-    }
-
-    var pjBody = document.getElementById('laporanPinjamanBody');
-    if (pjBody) {
-      pjBody.innerHTML = pinjaman
-        .map(function (p) {
-          var ag = anggota.find(function (a) {
-            return a.id === p.id_anggota;
-          });
-          return (
-            '<tr><td>' +
-            (ag?.nama || '—') +
-            '</td><td>' +
-            formatRupiah(p.jumlah_pinjam) +
-            '</td><td>' +
-            formatRupiah(p.sisa_angsuran) +
-            '</td><td>' +
-            statusBadge(p.status) +
-            '</td></tr>'
-          );
-        })
-        .join('');
-    }
-
-    document.getElementById('btnPrintLaporan')?.addEventListener('click', function () {
-      window.print();
-    });
-  }
-
   function initAnggotaPortal() {
     var kpi = document.getElementById('anggotaPortalKpi');
     if (!kpi) return;
@@ -1251,7 +1285,6 @@
     initFormAnggota();
     initSimpananPage();
     initPinjamanPage();
-    initLaporanPage();
     initAnggotaPortal();
   });
 

@@ -32,19 +32,33 @@
         </div>
       </header>
       <main class="content">
-        <div class="page-head">
+        <div class="page-head no-print">
           <div>
             <h1 class="page-head__title">Ringkasan Koperasi</h1>
             <div class="page-head__meta">Tampilan baca untuk pimpinan. Perubahan data dilakukan staff.</div>
           </div>
         </div>
-        <div class="kpi-grid" id="dashboardKpi"></div>
-        <div class="chart-grid">
+        <section class="glass-panel filter-bar ketua-filter no-print" id="ketuaDateFilter">
+          <div class="ketua-filter__row">
+            <div class="form-group">
+              <label class="form-label" for="ketuaFilterDari">Dari tanggal</label>
+              <input class="form-input" type="date" id="ketuaFilterDari">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="ketuaFilterSampai">Sampai tanggal</label>
+              <input class="form-input" type="date" id="ketuaFilterSampai">
+            </div>
+            <button type="button" class="btn btn--primary" id="ketuaFilterTerapkan">Terapkan</button>
+          </div>
+          <p class="laporan-export__error" id="ketuaFilterError" role="alert"></p>
+        </section>
+        <div class="kpi-grid no-print" id="dashboardKpi"></div>
+        <div class="chart-grid no-print">
           <section class="glass-panel chart-panel">
             <div class="chart-panel__head">
               <div>
                 <h2 class="chart-panel__title">Tren Simpanan Bulanan</h2>
-                <p class="chart-panel__desc">Estimasi 6 bulan (Wajib &amp; Sukarela)</p>
+                <p class="chart-panel__desc" id="chartSimpananDesc">Simpanan menurut jenis pada rentang tanggal</p>
               </div>
             </div>
             <div class="chart-wrap"><canvas id="chartSimpanan"></canvas></div>
@@ -58,7 +72,7 @@
             <div class="chart-panel__head">
               <div>
                 <h2 class="chart-panel__title">Status Pinjaman</h2>
-                <p class="chart-panel__desc">Kolektibilitas portofolio</p>
+                <p class="chart-panel__desc">Kolektibilitas portofolio pada rentang tanggal</p>
               </div>
             </div>
             <div class="donut-row">
@@ -67,7 +81,7 @@
             </div>
           </section>
         </div>
-        <section class="glass-panel table-panel">
+        <section class="glass-panel table-panel no-print">
           <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Aktivitas Simpanan Terbaru</h2></div>
           <div class="table-scroll">
             <table class="data-table">
@@ -76,6 +90,11 @@
             </table>
           </div>
         </section>
+        <section class="no-print" style="margin-top: 1.5rem;">
+          <h2 class="chart-panel__title">Laporan &amp; Unduhan</h2>
+          <p class="page-head__meta">Filter tanggal, pilih anggota, lalu terapkan untuk pratinjau, CSV, atau PDF.</p>
+        </section>
+        <div id="laporanExportRoot"></div>
       </main>
       <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
     </div>
@@ -85,5 +104,6 @@
   <script src="supabase-config.js"></script>
   <script src="auth.js"></script>
   <script src="script.js"></script>
+  <script src="laporan-export.js"></script>
 </body>
 </html>

@@ -105,9 +105,27 @@
     return msg;
   }
 
+  function bindPasswordToggle() {
+    var btn = document.getElementById('loginPasswordToggle');
+    var input = document.getElementById('loginPassword');
+    if (!btn || !input) return;
+    var iconShow = btn.querySelector('.password-toggle__icon--show');
+    var iconHide = btn.querySelector('.password-toggle__icon--hide');
+
+    btn.addEventListener('click', function () {
+      var reveal = input.type === 'password';
+      input.type = reveal ? 'text' : 'password';
+      btn.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+      btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+      if (iconShow) iconShow.hidden = reveal;
+      if (iconHide) iconHide.hidden = !reveal;
+    });
+  }
+
   async function handleLoginPage() {
     var form = document.getElementById('loginForm');
     if (!form) return;
+    bindPasswordToggle();
 
     try {
       var session = await getSession();

@@ -36,38 +36,17 @@
         <button type="button" class="header__menu-btn no-print" id="menuToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
         <nav class="breadcrumb"><a href="dashboard.html">KSP Amanah</a><span class="breadcrumb__sep">›</span><span class="breadcrumb__current">Rekap Bulanan</span></nav>
         <div class="header__actions no-print">
-          <button type="button" class="btn btn--primary btn--sm" id="btnPrintLaporan">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
-            Cetak Laporan
-          </button>
           <div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Staff</div></div></div>
         </div>
       </header>
       <main class="content" id="laporanContent">
-        <div class="print-only" style="margin-bottom: 1rem;">
-          <h1 style="font-family: var(--font-heading);">KSP Amanah Digital</h1>
-          <p>Laporan Rekap Bulanan — <span id="laporanPeriodePrint"></span></p>
-        </div>
         <div class="page-head no-print">
-          <div><h1 class="page-head__title">Rekap Bulanan</h1><div class="page-head__meta">Siap dicetak (Ctrl+P)</div></div>
-        </div>
-        <div class="kpi-grid" id="laporanKpi"></div>
-        <section class="glass-panel" style="padding: 1.25rem; margin-top: 1rem;">
-          <h2 class="chart-panel__title" style="margin-bottom: 1rem;">Ringkasan Anggota &amp; Portofolio</h2>
-          <table class="data-table" id="laporanSummaryTable">
-            <thead><tr><th>Indikator</th><th>Nilai</th><th>Keterangan</th></tr></thead>
-            <tbody></tbody>
-          </table>
-        </section>
-        <section class="glass-panel table-panel" style="margin-top: 1rem;">
-          <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Daftar Pinjaman Aktif</h2></div>
-          <div class="table-scroll">
-            <table class="data-table">
-              <thead><tr><th>Anggota</th><th>Plafon</th><th>Sisa</th><th>Status</th></tr></thead>
-              <tbody id="laporanPinjamanBody"></tbody>
-            </table>
+          <div>
+            <h1 class="page-head__title">Rekap Bulanan</h1>
+            <div class="page-head__meta">Filter tanggal dan anggota, lalu terapkan, unduh CSV, atau cetak PDF.</div>
           </div>
-        </section>
+        </div>
+        <div id="laporanExportRoot"></div>
       </main>
       <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
     </div>
@@ -77,5 +56,6 @@
   <script src="supabase-config.js"></script>
   <script src="auth.js"></script>
   <script src="script.js"></script>
+  <script src="laporan-export.js"></script>
 </body>
 </html>

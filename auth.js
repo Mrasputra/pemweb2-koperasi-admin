@@ -11,7 +11,7 @@
   };
 
   var ROLE_PAGES = {
-    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html', 'pengajuan.html'],
+    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html', 'pengajuan.html', 'users.html'],
     ketua: ['ketua.html'],
     anggota: ['anggota-dashboard.html'],
   };
@@ -54,7 +54,7 @@
 
   async function loadProfile(userId) {
     var client = createClient();
-    var result = await client.from('profiles').select('id, role, nama').eq('id', userId).maybeSingle();
+    var result = await client.from('profiles').select('id, role, nama, status').eq('id', userId).maybeSingle();
     if (result.error) throw result.error;
     return result.data;
   }
@@ -122,23 +122,124 @@
     });
   }
 
+  function profileStatusError(profile) {
+    if (!profile) return null;
+    if (profile.status === 'pending') return 'Akun Anda masih menunggu persetujuan pengurus.';
+    if (profile.status === 'inactive') return 'Akun Anda sedang dinonaktifkan. Hubungi pengurus.';
+    return null;
+  }
+
+  function isEmail(str) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str);
+  }
+
+  function setAuthTab(which) {
+    var loginTab = document.querySelector('[data-auth-tab="login"]');
+    var registerTab = document.querySelector('[data-auth-tab="register"]');
+    var loginForm = document.getElementById('loginForm');
+    var registerForm = document.getElementById('registerForm');
+    if (loginTab) loginTab.classList.toggle('is-active', which === 'login');
+    if (registerTab) registerTab.classList.toggle('is-active', which === 'register');
+    if (loginForm) loginForm.hidden = which !== 'login';
+    if (registerForm) registerForm.hidden = which !== 'register';
+  }
+
+  function bindAuthTabs() {
+    document.querySelectorAll('[data-auth-tab]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setAuthTab(btn.getAttribute('data-auth-tab'));
+      });
+    });
+  }
+
+  function bindRegisterForm(client) {
+    var form = document.getElementById('registerForm');
+    if (!form) return;
+    var errorEl = document.getElementById('registerError');
+    var noticeEl = document.getElementById('registerNotice');
+    var btn = document.getElementById('registerSubmit');
+
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var nama = document.getElementById('regNama').value.trim();
+      var email = document.getElementById('regEmail').value.trim();
+      var password = document.getElementById('regPassword').value;
+      var confirm = document.getElementById('regConfirm').value;
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+      if (noticeEl) noticeEl.hidden = true;
+
+      var fail = function (msg) {
+        errorEl.hidden = false;
+        errorEl.textContent = msg;
+      };
+      if (!nama || !email || !password || !confirm) return fail('Semua field wajib diisi.');
+      if (nama.length < 3) return fail('Nama minimal 3 karakter.');
+      if (!isEmail(email)) return fail('Format email tidak valid.');
+      if (password.length < 8) return fail('Password minimal 8 karakter.');
+      if (password !== confirm) return fail('Konfirmasi password tidak sama.');
+
+      btn.disabled = true;
+      btn.classList.add('is-loading');
+      var original = btn.textContent;
+      btn.textContent = 'Mendaftar...';
+      try {
+        var res = await client.auth.signUp({
+          email: email,
+          password: password,
+          options: { data: { nama: nama } },
+        });
+        if (res.error) throw res.error;
+        var user = res.data && res.data.user;
+        if (user && Array.isArray(user.identities) && user.identities.length === 0) {
+          throw new Error('Email sudah terdaftar. Silakan masuk.');
+        }
+        if (res.data && res.data.session) {
+          await client.auth.signOut();
+        }
+        form.reset();
+        if (noticeEl) {
+          noticeEl.hidden = false;
+          noticeEl.textContent = 'Pendaftaran berhasil! Akun Anda menunggu persetujuan Staff sebelum bisa masuk.';
+        }
+        setAuthTab('login');
+      } catch (err) {
+        fail(mapAuthError(err));
+      } finally {
+        btn.disabled = false;
+        btn.classList.remove('is-loading');
+        btn.textContent = original;
+      }
+    });
+  }
+
+  async function redirectIfActiveSession(client) {
+    var session = await getSession();
+    if (!session || !session.user) return;
+    var profile = await loadProfile(session.user.id);
+    var statusErr = profileStatusError(profile);
+    if (statusErr) {
+      await client.auth.signOut();
+      return;
+    }
+    if (profile && profile.role) {
+      window.location.replace(homeFor(profile.role));
+    }
+  }
+
   async function handleLoginPage() {
     var form = document.getElementById('loginForm');
-    if (!form) return;
+    bindAuthTabs();
+    var client = createClient();
+    if (client) bindRegisterForm(client);
     bindPasswordToggle();
 
     try {
-      var session = await getSession();
-      if (session && session.user) {
-        var profile = await loadProfile(session.user.id);
-        if (profile && profile.role) {
-          window.location.replace(homeFor(profile.role));
-          return;
-        }
-      }
+      if (client) await redirectIfActiveSession(client);
     } catch (e) {
       /* tetap di form login */
     }
+    if (!form) return;
 
     form.addEventListener('submit', async function (e) {
       e.preventDefault();
@@ -168,6 +269,11 @@
         var user = authRes.data.user;
         if (!user) throw new Error('Sesi login tidak terbentuk.');
         var profile = await loadProfile(user.id);
+        var statusErr = profileStatusError(profile);
+        if (statusErr) {
+          await client.auth.signOut();
+          throw new Error(statusErr);
+        }
         if (!profile || !profile.role) {
           await client.auth.signOut();
           throw new Error('Akun belum punya role di tabel profiles. Hubungi pengurus.');
@@ -191,7 +297,8 @@
       return null;
     }
     var profile = await loadProfile(session.user.id);
-    if (!profile || !profile.role) {
+    var statusErr = profileStatusError(profile);
+    if (statusErr || !profile || !profile.role) {
       await createClient().auth.signOut();
       window.location.replace('login.html');
       return null;

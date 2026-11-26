@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>User &amp; Role — KSP Amanah Digital</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="users">
+  <div class="app">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand"><div class="sidebar__title">KSP Amanah Digital</div></div>
+      <nav class="nav">
+        <a href="dashboard.html" class="nav__link" data-nav="dashboard">Dashboard</a>
+        <div class="nav__group is-open">
+          <button type="button" class="nav__group-toggle" aria-expanded="true">Data Master</button>
+          <div class="nav__sub"><a href="anggota.html" class="nav__sublink" data-nav="anggota">Data Anggota</a><a href="users.html" class="nav__sublink is-active" data-nav="users">User &amp; Role</a></div>
+        </div>
+        <div class="nav__group">
+          <button type="button" class="nav__group-toggle" aria-expanded="false">Transaksi</button>
+          <div class="nav__sub"><a href="simpanan.html" class="nav__sublink" data-nav="simpanan">Simpanan</a><a href="pinjaman.html" class="nav__sublink" data-nav="pinjaman">Pinjaman</a></div>
+        </div>
+        <a href="pengajuan.html" class="nav__link" data-nav="pengajuan">Pengajuan <span class="nav__badge" id="navPengajuanCount">0</span></a>
+        <div class="nav__group">
+          <button type="button" class="nav__group-toggle" aria-expanded="false">Laporan</button>
+          <div class="nav__sub"><a href="laporan.html" class="nav__sublink" data-nav="laporan">Rekap Bulanan</a></div>
+        </div>
+      </nav>
+      <div class="sidebar__footer">
+        <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
+        <a href="login.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a>
+      </div>
+    </aside>
+    <div class="main-wrap">
+      <header class="header">
+        <button type="button" class="header__menu-btn" id="menuToggle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <nav class="breadcrumb"><a href="dashboard.html">KSP Amanah</a><span class="breadcrumb__sep">›</span><a href="anggota.html">Data Master</a><span class="breadcrumb__sep">›</span><span class="breadcrumb__current">User &amp; Role</span></nav>
+        <div class="header__actions"><div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Staff</div></div></div></div>
+      </header>
+      <main class="content">
+        <div class="page-head no-print">
+          <div>
+            <h1 class="page-head__title">User &amp; Role</h1>
+            <div class="page-head__meta">Kelola akun pengguna, role, dan persetujuan pendaftaran anggota.</div>
+          </div>
+          <div class="page-head__actions">
+            <button type="button" class="btn btn--primary" id="btnTambahUser">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+              Tambah User
+            </button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="usersKpi" style="margin-bottom: 1rem;"></div>
+
+        <div class="glass-panel filter-bar no-print">
+          <div class="filter-bar__search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="search" id="userSearch" placeholder="Cari nama atau email...">
+          </div>
+          <div class="select-wrap">
+            <select class="form-select" id="userRoleFilter" aria-label="Filter role">
+              <option value="">Semua role</option>
+              <option value="staff">Staff</option>
+              <option value="ketua">Ketua</option>
+              <option value="anggota">Anggota</option>
+            </select>
+          </div>
+          <div class="select-wrap">
+            <select class="form-select" id="userStatusFilter" aria-label="Filter status">
+              <option value="">Semua status</option>
+              <option value="pending">Pending</option>
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <section class="glass-panel table-panel">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>No</th>
+                  <th>Nama</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Tanggal Bergabung</th>
+                  <th class="no-print">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody"></tbody>
+            </table>
+          </div>
+          <div class="pagination-bar no-print">
+            <span id="usersPaginationInfo">—</span>
+            <div class="pagination" id="usersPagination"></div>
+          </div>
+        </section>
+      </main>
+      <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span><span>v1.0.4-stable</span></footer>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="formModalUser" role="dialog" aria-modal="true" aria-labelledby="formModalUserTitle" aria-hidden="true">
+    <div class="glass-panel modal modal--form">
+      <h2 class="modal__title" id="formModalUserTitle">Tambah User</h2>
+      <p class="modal__text">Buat akun baru. Akun langsung aktif dan bisa login setelah dibuat.</p>
+      <form id="formUser" novalidate>
+        <input type="hidden" id="userId" name="userId">
+        <div class="form-group">
+          <label class="form-label" for="user_nama">Nama lengkap <span>*</span></label>
+          <input class="form-input" type="text" id="user_nama" name="user_nama" required>
+          <span class="form-error" data-error="user_nama"></span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="user_email">Email <span>*</span></label>
+          <input class="form-input" type="email" id="user_email" name="user_email" required>
+          <span class="form-error" data-error="user_email"></span>
+        </div>
+        <div class="form-group" id="userPasswordGroup">
+          <label class="form-label" for="user_password">Password awal <span>*</span></label>
+          <input class="form-input" type="password" id="user_password" name="user_password" autocomplete="new-password" placeholder="Minimal 8 karakter">
+          <span class="form-error" data-error="user_password"></span>
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="user_role">Role <span>*</span></label>
+          <select class="form-select" id="user_role" name="user_role" required>
+            <option value="">Pilih role</option>
+            <option value="staff">Staff</option>
+            <option value="ketua">Ketua</option>
+            <option value="anggota">Anggota</option>
+          </select>
+          <span class="form-error" data-error="user_role"></span>
+        </div>
+        <div class="modal__actions" style="margin-top: 0.5rem;">
+          <button type="button" class="btn btn--ghost btn--sm" id="formModalUserCancel">Batal</button>
+          <button type="submit" class="btn btn--primary btn--sm" id="userSubmit">Simpan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="glass-panel modal">
+      <h2 class="modal__title" id="confirmModalTitle">Konfirmasi</h2>
+      <p class="modal__text" id="confirmModalText">Apakah Anda yakin?</p>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost btn--sm" id="confirmModalCancel">Batal</button>
+        <button type="button" class="btn btn--primary btn--sm" id="confirmModalOk">Ya, Lanjutkan</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+  <script src="users.js"></script>
+</body>
+</html>

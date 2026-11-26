@@ -135,11 +135,36 @@
           </select>
           <span class="form-error" data-error="user_role"></span>
         </div>
+        <div class="form-group" id="userAnggotaGroup" style="display:none;">
+          <label class="form-label" for="user_anggota_link">Hubungkan ke data anggota</label>
+          <select class="form-select" id="user_anggota_link" name="user_anggota_link">
+            <option value="">— Tidak terhubung —</option>
+          </select>
+          <span class="form-hint">Hanya untuk role Anggota. Data anggota yang sudah terhubung ke akun lain tidak ditampilkan.</span>
+        </div>
         <div class="modal__actions" style="margin-top: 0.5rem;">
           <button type="button" class="btn btn--ghost btn--sm" id="formModalUserCancel">Batal</button>
           <button type="submit" class="btn btn--primary btn--sm" id="userSubmit">Simpan</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <div class="modal-backdrop" id="approveModal" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="glass-panel modal modal--form">
+      <h2 class="modal__title">Setujui Pendaftaran</h2>
+      <p class="modal__text" id="approveModalText">Setujui pendaftaran pengguna ini?</p>
+      <div class="form-group" id="approveAnggotaGroup">
+        <label class="form-label" for="approve_anggota_link">Hubungkan ke data anggota</label>
+        <select class="form-select" id="approve_anggota_link">
+          <option value="">— Tidak terhubung —</option>
+        </select>
+        <span class="form-hint">Pilih data anggota yang belum terhubung, atau buat data baru.</span>
+      </div>
+      <div class="modal__actions">
+        <button type="button" class="btn btn--ghost btn--sm" id="approveModalCancel">Batal</button>
+        <button type="button" class="btn btn--primary btn--sm" id="approveModalOk">Ya, Setujui</button>
+      </div>
     </div>
   </div>
 

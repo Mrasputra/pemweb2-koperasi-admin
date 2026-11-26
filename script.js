@@ -1336,8 +1336,8 @@
     var meta = document.getElementById('anggotaPortalMeta');
 
     if (!mine) {
-      if (card) card.innerHTML = '<p class="page-head__meta">Akun belum terhubung ke data anggota. Hubungi pengurus.</p>';
-      if (meta) meta.textContent = 'Akun belum terhubung ke data anggota';
+      if (card) card.innerHTML = '<p class="page-head__meta">Data keanggotaan Anda belum dihubungkan. Hubungi pengurus.</p>';
+      if (meta) meta.textContent = 'Data keanggotaan belum dihubungkan';
       kpi.innerHTML = '';
       return;
     }

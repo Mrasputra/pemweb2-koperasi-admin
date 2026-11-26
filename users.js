@@ -5,8 +5,10 @@
   'use strict';
 
   var users = [];
+  var anggotaRows = [];
   var state = { page: 1, perPage: 8, search: '', role: '', status: '' };
   var editingId = null;
+  var approvingUser = null;
 
   var ROLE_LABEL = { staff: 'Staff', ketua: 'Ketua', anggota: 'Anggota' };
   var ROLE_BADGE = { staff: 'cyan', ketua: 'warning', anggota: 'muted' };
@@ -58,16 +60,28 @@
   }
 
   async function callApi(body) {
-    var res = await db().functions.invoke('admin-user-management', { body: body });
+    var res;
+    try {
+      res = await db().functions.invoke('admin-user-management', { body: body });
+    } catch (err) {
+      console.error('admin-user-management invoke gagal:', err);
+      throw new Error('Layanan manajemen user tidak dapat dijangkau. Pastikan Edge Function sudah di-deploy.');
+    }
     if (res.error) {
-      var msg = (res.error && res.error.message) || 'Permintaan ke server gagal.';
-      try {
-        if (res.error.context && typeof res.error.context.json === 'function') {
-          var j = await res.error.context.json();
-          if (j && j.error) msg = j.error;
+      console.error('admin-user-management error:', res.error);
+      var msg;
+      if (res.error.name === 'FunctionsFetchError') {
+        msg = 'Layanan manajemen user tidak dapat dijangkau. Pastikan Edge Function sudah di-deploy.';
+      } else {
+        msg = (res.error && res.error.message) || 'Permintaan ke server gagal.';
+        try {
+          if (res.error.context && typeof res.error.context.json === 'function') {
+            var j = await res.error.context.json();
+            if (j && j.error) msg = j.error;
+          }
+        } catch (_) {
+          /* abaikan */
         }
-      } catch (_) {
-        /* abaikan */
       }
       throw new Error(msg);
     }
@@ -213,7 +227,10 @@
     var title = document.getElementById('formModalUserTitle');
     var text = modal ? modal.querySelector('.modal__text') : null;
     var pwGroup = document.getElementById('userPasswordGroup');
+    var linkGroup = document.getElementById('userAnggotaGroup');
+    var linkSelect = document.getElementById('user_anggota_link');
     var submit = document.getElementById('userSubmit');
+    var roleSelect = document.getElementById('user_role');
     document.getElementById('formUser')?.reset();
     ['user_nama', 'user_email', 'user_password', 'user_role'].forEach(function (n) {
       setFieldError(n, '');
@@ -230,17 +247,143 @@
       document.getElementById('userId').value = '';
     }
     if (submit) submit.textContent = user ? 'Simpan Perubahan' : 'Simpan';
+
+    var syncLinkGroup = function () {
+      var isAnggota = roleSelect && roleSelect.value === 'anggota';
+      if (linkGroup) linkGroup.style.display = isAnggota ? '' : 'none';
+      if (isAnggota && linkSelect) {
+        populateAnggotaSelect(linkSelect, user ? user.id : null, null);
+      }
+    };
+    if (roleSelect) roleSelect.onchange = syncLinkGroup;
+    syncLinkGroup();
     openModal('formModalUser');
+  }
+
+  function openApproveModal(user) {
+    approvingUser = user || null;
+    var modal = document.getElementById('approveModal');
+    var text = document.getElementById('approveModalText');
+    var group = document.getElementById('approveAnggotaGroup');
+    var sel = document.getElementById('approve_anggota_link');
+    if (!modal || !user) return;
+    if (text) {
+      text.textContent =
+        'Setujui pendaftaran "' + (user.nama || user.email || '') + '"? Akun akan langsung aktif.';
+    }
+    if (user.role === 'anggota') {
+      if (group) group.style.display = '';
+      populateAnggotaSelect(sel, user.id, null);
+    } else {
+      if (group) group.style.display = 'none';
+      if (sel) sel.innerHTML = '<option value="">— Tidak terhubung —</option>';
+    }
+    openModal('approveModal');
+  }
+
+  function closeApproveModal() {
+    closeModal('approveModal');
+    approvingUser = null;
   }
 
   function closeUserModal() {
     closeModal('formModalUser');
   }
 
-  async function reload() {
-    var data = await callApi({ action: 'list' });
-    users = Array.isArray(data && data.users) ? data.users : [];
-    render();
+  function reload() {
+    return Promise.all([
+      callApi({ action: 'list' }),
+      db()
+        .from('anggota')
+        .select('id, nama, no_anggota, status, user_id')
+        .order('nama', { ascending: true }),
+    ]).then(function (results) {
+      var data = results[0];
+      users = Array.isArray(data && data.users) ? data.users : [];
+      var ag = results[1];
+      if (ag.error) throw ag.error;
+      anggotaRows = Array.isArray(ag.data) ? ag.data : [];
+      render();
+    });
+  }
+
+  function anggotaLinkedTo(userId) {
+    return anggotaRows.find(function (a) {
+      return a.user_id && String(a.user_id) === String(userId);
+    }) || null;
+  }
+
+  function nextNoAnggota() {
+    var max = 0;
+    anggotaRows.forEach(function (a) {
+      var m = /^AG-(\d+)$/i.exec(String(a.no_anggota || '').trim());
+      if (m) max = Math.max(max, parseInt(m[1], 10));
+    });
+    var next = max + 1;
+    return 'AG-' + ('0000' + next).slice(-4);
+  }
+
+  function localToday() {
+    if (window.KSP && typeof window.KSP.formatLocalDate === 'function') {
+      return window.KSP.formatLocalDate(new Date());
+    }
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function anggotaOptionLabel(a) {
+    return a.nama + ' (' + a.no_anggota + (a.status ? ' · ' + a.status : '') + ')';
+  }
+
+  function populateAnggotaSelect(sel, userId, currentAnggotaId) {
+    if (!sel) return;
+    var linked = anggotaLinkedTo(userId);
+    var currentId = currentAnggotaId || (linked ? linked.id : null);
+    var html = '<option value="">— Tidak terhubung —</option>';
+    anggotaRows.forEach(function (a) {
+      var isLinkedToThis = a.user_id && String(a.user_id) === String(userId);
+      var isCurrent = currentId != null && Number(a.id) === Number(currentId);
+      if (a.user_id && !isLinkedToThis) return; // sudah dipakai akun lain
+      var label = anggotaOptionLabel(a) + (isCurrent ? ' — terhubung' : '');
+      html += '<option value="' + a.id + '"' + (isCurrent ? ' selected' : '') + '>' + escapeHtml(label) + '</option>';
+    });
+    html += '<option value="__new__">+ Buat data anggota baru</option>';
+    sel.innerHTML = html;
+  }
+
+  async function applyAnggotaLink(userId, value, nama) {
+    // Lepas tautan lama milik akun ini dulu
+    var unlink = await db().from('anggota').update({ user_id: null }).eq('user_id', userId);
+    if (unlink.error) throw unlink.error;
+
+    if (!value) return; // tetap tidak terhubung
+
+    if (value === '__new__') {
+      var insert = await db()
+        .from('anggota')
+        .insert({
+          no_anggota: nextNoAnggota(),
+          nama: nama || 'Anggota',
+          alamat: '',
+          no_hp: '',
+          tgl_gabung: localToday(),
+          status: 'Aktif',
+          user_id: userId,
+        });
+      if (insert.error) throw insert.error;
+      return;
+    }
+
+    var targetId = Number(value);
+    var row = anggotaRows.find(function (a) {
+      return Number(a.id) === targetId;
+    });
+    if (!row) throw new Error('Data anggota tidak ditemukan.');
+    if (row.user_id && String(row.user_id) !== String(userId)) {
+      throw new Error('Data anggota tersebut sudah terhubung ke akun lain.');
+    }
+    var link = await db().from('anggota').update({ user_id: userId }).eq('id', targetId);
+    if (link.error) throw link.error;
   }
 
   async function handleAction(action, id) {
@@ -251,12 +394,13 @@
       openUserModal(user);
       return;
     }
+    if (action === 'approve') {
+      openApproveModal(user);
+      return;
+    }
     var confirmText = '';
     var okLabel = 'Ya, Lanjutkan';
-    if (action === 'approve') {
-      confirmText = 'Setujui pendaftaran "' + (user && user.nama ? user.nama : '') + '"? Akun akan langsung aktif.';
-      okLabel = 'Ya, Setujui';
-    } else if (action === 'deactivate') {
+    if (action === 'deactivate') {
       confirmText = 'Nonaktifkan akun "' + (user && user.nama ? user.nama : '') + '"? Pengguna tidak akan bisa login.';
       okLabel = 'Ya, Nonaktifkan';
     } else if (action === 'activate') {
@@ -266,13 +410,40 @@
     var ok = await openConfirm('Konfirmasi', confirmText, okLabel);
     if (!ok) return;
     try {
-      if (action === 'approve') await callApi({ action: 'approve', id: String(id) });
-      else if (action === 'deactivate') await callApi({ action: 'deactivate', id: String(id) });
+      if (action === 'deactivate') await callApi({ action: 'deactivate', id: String(id) });
       else if (action === 'activate') await callApi({ action: 'activate', id: String(id) });
       await reload();
       showToast('Status pengguna diperbarui.', 'success');
     } catch (err) {
       showToast(err && err.message ? err.message : 'Gagal memperbarui pengguna.', 'error');
+    }
+  }
+
+  async function confirmApprove() {
+    var user = approvingUser;
+    if (!user) return;
+    var sel = document.getElementById('approve_anggota_link');
+    var linkValue = sel ? sel.value : '';
+    var okBtn = qs('#approveModalOk');
+    if (okBtn) {
+      okBtn.disabled = true;
+      okBtn.classList.add('is-loading');
+    }
+    try {
+      await callApi({ action: 'approve', id: String(user.id) });
+      if (user.role === 'anggota' && linkValue) {
+        await applyAnggotaLink(user.id, linkValue, user.nama);
+      }
+      closeApproveModal();
+      await reload();
+      showToast('Pendaftaran disetujui.', 'success');
+    } catch (err) {
+      showToast(err && err.message ? err.message : 'Gagal menyetujui pendaftaran.', 'error');
+    } finally {
+      if (okBtn) {
+        okBtn.disabled = false;
+        okBtn.classList.remove('is-loading');
+      }
     }
   }
 
@@ -318,6 +489,12 @@
       if (e.target.id === 'formModalUser') closeUserModal();
     });
 
+    qs('#approveModalCancel')?.addEventListener('click', closeApproveModal);
+    qs('#approveModal')?.addEventListener('click', function (e) {
+      if (e.target.id === 'approveModal') closeApproveModal();
+    });
+    qs('#approveModalOk')?.addEventListener('click', confirmApprove);
+
     qs('#formUser')?.addEventListener('submit', async function (e) {
       e.preventDefault();
       var nama = document.getElementById('user_nama').value.trim();
@@ -355,10 +532,23 @@
         submitBtn.classList.add('is-loading');
       }
       try {
+        var targetId = editingId;
         if (editingId) {
           await callApi({ action: 'update', id: editingId, nama: nama, email: email, role: role });
         } else {
-          await callApi({ action: 'create', nama: nama, email: email, password: password, role: role });
+          var created = await callApi({ action: 'create', nama: nama, email: email, password: password, role: role });
+          targetId = created && created.id ? created.id : null;
+        }
+        // Sinkronkan tautan data anggota (khusus role anggota; lepas tautan bila role diganti)
+        if (targetId) {
+          if (role === 'anggota') {
+            var linkSel = document.getElementById('user_anggota_link');
+            var linkValue = linkSel ? linkSel.value : '';
+            if (linkValue) await applyAnggotaLink(targetId, linkValue, nama);
+          } else {
+            var unlink = await db().from('anggota').update({ user_id: null }).eq('user_id', targetId);
+            if (unlink.error) throw unlink.error;
+          }
         }
         closeUserModal();
         await reload();

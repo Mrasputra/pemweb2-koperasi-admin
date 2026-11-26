@@ -18,10 +18,6 @@
           <div class="sidebar__subtitle">Masuk sesuai peran Anda</div>
         </div>
       </div>
-      <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab is-active" data-auth-tab="login" role="tab">Masuk</button>
-        <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Daftar</button>
-      </div>
       <form id="loginForm" class="login-form" novalidate>
         <div class="login-form__fields">
           <div class="form-group">
@@ -44,32 +40,7 @@
           <button type="submit" class="btn btn--primary btn--block" id="loginSubmit">Masuk</button>
         </div>
       </form>
-      <form id="registerForm" class="login-form" novalidate hidden>
-        <div class="login-form__fields">
-          <div class="form-group">
-            <label class="form-label" for="regNama">Nama lengkap</label>
-            <input class="form-input" type="text" id="regNama" autocomplete="name" placeholder="Nama Anda" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="regEmail">Email</label>
-            <input class="form-input" type="email" id="regEmail" autocomplete="email" placeholder="nama@email.com" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="regPassword">Kata sandi</label>
-            <input class="form-input" type="password" id="regPassword" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
-          </div>
-          <div class="form-group">
-            <label class="form-label" for="regConfirm">Konfirmasi kata sandi</label>
-            <input class="form-input" type="password" id="regConfirm" autocomplete="new-password" placeholder="Ulangi kata sandi" required>
-          </div>
-        </div>
-        <div class="login-form__actions">
-          <p class="login-notice" id="registerNotice" hidden></p>
-          <p class="login-error" id="registerError" hidden></p>
-          <button type="submit" class="btn btn--primary btn--block" id="registerSubmit">Daftar</button>
-        </div>
-      </form>
-      <p class="login-hint" id="loginHint">Pendaftar baru berstatus menunggu persetujuan pengurus. Keamanan data diatur RLS di database.</p>
+      <p class="login-hint">Ketua, staff, dan anggota memakai akun yang didaftarkan pengurus. Keamanan data diatur RLS di database.</p>
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>

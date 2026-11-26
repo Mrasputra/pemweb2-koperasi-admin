@@ -255,23 +255,35 @@
     });
   }
 
-  function todayISO() {
-    var d = new Date();
+  function formatLocalDate(date) {
+    var d = date instanceof Date ? date : new Date();
     var month = String(d.getMonth() + 1).padStart(2, '0');
     var day = String(d.getDate()).padStart(2, '0');
     return d.getFullYear() + '-' + month + '-' + day;
   }
 
+  function localDateKey(value) {
+    if (!value) return '';
+    var s = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    return formatLocalDate(d);
+  }
+
+  function todayISO() {
+    return formatLocalDate(new Date());
+  }
+
   function firstOfMonthISO() {
     var d = new Date();
-    var month = String(d.getMonth() + 1).padStart(2, '0');
-    return d.getFullYear() + '-' + month + '-01';
+    return formatLocalDate(new Date(d.getFullYear(), d.getMonth(), 1));
   }
 
   function inDateRange(iso, from, to) {
     if (!from && !to) return true;
-    if (!iso) return false;
-    var d = String(iso).slice(0, 10);
+    var d = localDateKey(iso);
+    if (!d) return false;
     if (from && d < from) return false;
     if (to && d > to) return false;
     return true;
@@ -435,8 +447,10 @@
     }
 
     if (hasFilter) {
+      var today = todayISO();
       if (!fromEl.value) fromEl.value = firstOfMonthISO();
-      if (!toEl.value) toEl.value = todayISO();
+      if (!toEl.value) toEl.value = today;
+      toEl.max = today;
       applyBtn?.addEventListener('click', render);
     }
     render();
@@ -1156,16 +1170,44 @@
     var tbody = document.getElementById('pinjamanTableBody');
     if (!tbody) return;
 
+    function syncPinjamanSisa() {
+      var jumlahEl = document.getElementById('pinjaman_jumlah');
+      var sisa = document.getElementById('pinjaman_sisa');
+      if (!jumlahEl || !sisa) return;
+      var n = parseNominal(jumlahEl.value);
+      sisa.value = n > 0 ? formatRupiah(n) : '';
+    }
+
+    function updatePinjamanAnggotaInfo() {
+      var info = document.getElementById('pinjamanAnggotaInfo');
+      var warn = document.getElementById('pinjamanAnggotaWarn');
+      var id = Number(document.getElementById('pinjaman_id_anggota')?.value);
+      if (!info) return;
+      if (!id) {
+        info.textContent = 'Pilih anggota untuk melihat pinjaman aktif.';
+        if (warn) warn.hidden = true;
+        return;
+      }
+      var loans = getData('pinjaman').filter(function (p) {
+        return p.id_anggota === id;
+      });
+      var aktif = loans.filter(isPinjamanAktif);
+      var tunggak = loans.filter(function (p) {
+        return p.status === 'Menunggak';
+      });
+      var totalTunggak = tunggak.reduce(function (sum, p) {
+        return sum + Number(p.sisa_angsuran || 0);
+      }, 0);
+      info.textContent = 'Pinjaman aktif: ' + aktif.length + ' · Tunggakan: ' + formatRupiah(totalTunggak);
+      if (warn) warn.hidden = tunggak.length === 0;
+    }
+
     renderPinjamanTable();
     fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
     bindRupiahInput(document.getElementById('pinjaman_jumlah'));
     document.getElementById('pinjamanStatusFilter')?.addEventListener('change', renderPinjamanTable);
-
-    document.getElementById('pinjaman_jumlah')?.addEventListener('input', function () {
-      var sisa = document.getElementById('pinjaman_sisa');
-      var n = parseNominal(this.value);
-      if (sisa) sisa.value = n ? formatRupiah(n) : '';
-    });
+    document.getElementById('pinjaman_jumlah')?.addEventListener('input', syncPinjamanSisa);
+    document.getElementById('pinjaman_id_anggota')?.addEventListener('change', updatePinjamanAnggotaInfo);
 
     document.getElementById('btnAjukanPinjaman')?.addEventListener('click', async function () {
       var form = document.getElementById('formPinjaman');
@@ -1173,11 +1215,13 @@
       ['pinjaman_id_anggota', 'pinjaman_jumlah', 'pinjaman_tenor', 'pinjaman_tgl'].forEach(function (name) {
         setFieldError(name, '');
       });
+      var statusEl = document.getElementById('pinjaman_status');
+      if (statusEl) statusEl.value = 'Lancar';
       await fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
       var tgl = document.getElementById('pinjaman_tgl');
       if (tgl) tgl.value = todayISO();
-      var sisa = document.getElementById('pinjaman_sisa');
-      if (sisa) sisa.value = '';
+      syncPinjamanSisa();
+      updatePinjamanAnggotaInfo();
       openFormModal('formModalPinjaman');
     });
 
@@ -1706,6 +1750,8 @@
     loadAll,
     formatRupiah,
     formatDateId,
+    formatLocalDate,
+    localDateKey,
     initials,
     showToast,
     openConfirm,

@@ -5,25 +5,43 @@
   'use strict';
 
   var lastResult = null;
+  var exportReady = false;
   var anggotaCache = [];
-  var selectedSet = {};
+  var selectedAnggotaIds = new Set();
 
   function db() {
     return window.kspClient;
   }
 
-  function pad(n) {
-    return String(n).padStart(2, '0');
+  function formatLocalDate(date) {
+    if (window.KSP && typeof window.KSP.formatLocalDate === 'function') {
+      return window.KSP.formatLocalDate(date);
+    }
+    var d = date instanceof Date ? date : new Date();
+    var month = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + month + '-' + day;
+  }
+
+  function localDateKey(value) {
+    if (window.KSP && typeof window.KSP.localDateKey === 'function') {
+      return window.KSP.localDateKey(value);
+    }
+    if (!value) return '';
+    var s = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var d = new Date(s);
+    if (isNaN(d.getTime())) return '';
+    return formatLocalDate(d);
   }
 
   function todayISO() {
-    var d = new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    return formatLocalDate(new Date());
   }
 
   function firstOfMonthISO() {
     var d = new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-01';
+    return formatLocalDate(new Date(d.getFullYear(), d.getMonth(), 1));
   }
 
   function formatRupiah(n) {
@@ -57,11 +75,11 @@
   }
 
   function dateKey(iso) {
-    return String(iso || '').slice(0, 10);
+    return localDateKey(iso);
   }
 
   function inRange(iso, from, to) {
-    var d = dateKey(iso);
+    var d = localDateKey(iso);
     if (!d) return false;
     return d >= from && d <= to;
   }
@@ -81,30 +99,39 @@
   function panelHtml() {
     return (
       '<div class="laporan-export__controls glass-panel no-print">' +
-      '<div class="laporan-export__dates">' +
+      '<div class="laporan-filter__row">' +
       '<div class="form-group"><label class="form-label" for="lxDari">Dari tanggal</label>' +
-      '<input class="form-input" type="date" id="lxDari"></div>' +
+      '<input class="form-input" type="date" id="lxDari">' +
+      '<p class="form-hint">Kolom tanggal mengikuti bahasa browser. Hasil laporan memakai format Indonesia.</p></div>' +
       '<div class="form-group"><label class="form-label" for="lxSampai">Sampai tanggal</label>' +
       '<input class="form-input" type="date" id="lxSampai"></div>' +
+      '<div class="laporan-filter__presets" role="group" aria-label="Preset periode">' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="bulan-ini">Bulan ini</button>' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="bulan-lalu">Bulan lalu</button>' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="30-hari">30 hari</button>' +
+      '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="tahun-ini">Tahun ini</button>' +
+      '</div></div>' +
+      '<p class="form-error" id="lxDateError" role="alert"></p>' +
+      '<div class="laporan-filter__jenis">' +
+      '<span class="form-label">Jenis data</span>' +
+      '<label class="chip-toggle"><input type="checkbox" id="lxJenisSimpanan" checked><span>Simpanan</span></label>' +
+      '<label class="chip-toggle"><input type="checkbox" id="lxJenisPinjaman" checked><span>Pinjaman</span></label>' +
       '</div>' +
       '<div class="laporan-export__members">' +
       '<div class="form-label">Pilih anggota</div>' +
       '<div class="laporan-export__member-tools">' +
       '<input class="form-input laporan-export__search" type="search" id="lxCariAnggota" placeholder="Cari nama atau no. anggota">' +
+      '<span class="laporan-export__count" id="lxAnggotaCount">0 dari 0 anggota dipilih</span>' +
       '<button type="button" class="btn btn--ghost btn--sm" id="lxPilihSemua">Pilih semua</button>' +
       '<button type="button" class="btn btn--ghost btn--sm" id="lxKosongkan">Kosongkan</button>' +
       '</div>' +
-      '<div class="check-list" id="lxAnggotaList"></div>' +
-      '</div>' +
-      '<div class="laporan-export__jenis">' +
-      '<label class="check-row"><input type="checkbox" id="lxJenisSimpanan" checked> Simpanan</label>' +
-      '<label class="check-row"><input type="checkbox" id="lxJenisPinjaman" checked> Pinjaman</label>' +
+      '<div class="member-grid" id="lxAnggotaList"></div>' +
       '</div>' +
       '<p class="laporan-export__error" id="lxError" role="alert"></p>' +
       '<div class="laporan-export__actions">' +
       '<button type="button" class="btn btn--primary" id="lxTerapkan">Terapkan</button>' +
-      '<button type="button" class="btn btn--outline" id="lxCsv">Unduh CSV</button>' +
-      '<button type="button" class="btn btn--ghost" id="lxPrint">Cetak / Simpan PDF</button>' +
+      '<button type="button" class="btn btn--outline" id="lxCsv" disabled title="Terapkan filter dulu">Unduh CSV</button>' +
+      '<button type="button" class="btn btn--ghost" id="lxPrint" disabled title="Terapkan filter dulu">Cetak / Simpan PDF</button>' +
       '</div></div>' +
       '<div class="laporan-export__print-head print-only" id="lxPrintHead"></div>' +
       '<div class="laporan-export__preview" id="lxPreview">' +
@@ -118,38 +145,16 @@
     if (el) el.textContent = msg || '';
   }
 
-  function syncSelectionFromDom(root) {
-    root.querySelectorAll('#lxAnggotaList input[type="checkbox"]').forEach(function (cb) {
-      selectedSet[Number(cb.value)] = cb.checked;
-    });
-  }
-
-  function selectedIds(root) {
-    syncSelectionFromDom(root);
-    return anggotaCache
-      .filter(function (a) {
-        return selectedSet[a.id];
-      })
-      .map(function (a) {
-        return a.id;
-      });
-  }
-
-  function selectedAnggota(root) {
-    var ids = selectedIds(root);
-    return anggotaCache.filter(function (a) {
-      return ids.indexOf(a.id) !== -1;
-    });
-  }
-
-  function renderAnggotaList(root, query) {
-    var list = qs(root, '#lxAnggotaList');
-    if (!list) return;
-    syncSelectionFromDom(root);
-    var q = String(query || '')
+  function memberQuery(root) {
+    var input = qs(root, '#lxCariAnggota');
+    return String((input && input.value) || '')
       .trim()
       .toLowerCase();
-    var rows = anggotaCache.filter(function (a) {
+  }
+
+  function visibleAnggota(root) {
+    var q = memberQuery(root);
+    return anggotaCache.filter(function (a) {
       if (!q) return true;
       return (
         String(a.nama || '')
@@ -160,33 +165,121 @@
           .indexOf(q) !== -1
       );
     });
+  }
+
+  function selectedIds() {
+    return anggotaCache
+      .filter(function (a) {
+        return selectedAnggotaIds.has(Number(a.id));
+      })
+      .map(function (a) {
+        return Number(a.id);
+      });
+  }
+
+  function selectedAnggota() {
+    return anggotaCache.filter(function (a) {
+      return selectedAnggotaIds.has(Number(a.id));
+    });
+  }
+
+  function updateMemberCount(root) {
+    var el = qs(root, '#lxAnggotaCount');
+    if (!el) return;
+    el.textContent = selectedAnggotaIds.size + ' dari ' + anggotaCache.length + ' anggota dipilih';
+  }
+
+  function renderAnggotaList(root) {
+    var list = qs(root, '#lxAnggotaList');
+    if (!list) return;
+    var scroll = list.scrollTop;
+    var rows = visibleAnggota(root);
     if (!rows.length) {
       list.innerHTML = '<div class="check-row__meta">Tidak ada anggota yang cocok.</div>';
+      updateMemberCount(root);
       return;
     }
     list.innerHTML = rows
       .map(function (a) {
-        var on = selectedSet[a.id] !== false;
+        var id = Number(a.id);
+        var on = selectedAnggotaIds.has(id);
         return (
-          '<label class="check-row"><input type="checkbox" value="' +
-          a.id +
+          '<label class="member-check"><input type="checkbox" data-anggota-id="' +
+          id +
           '"' +
           (on ? ' checked' : '') +
-          '> <span>' +
+          '><span class="member-check__box" aria-hidden="true"></span><span class="member-check__text"><span class="member-check__name">' +
           escapeHtml(a.nama || '—') +
-          ' <span class="check-row__meta">(' +
+          '</span><span class="member-check__meta">' +
           escapeHtml(a.no_anggota || '—') +
-          ')</span></span></label>'
+          '</span></span></label>'
         );
       })
       .join('');
+    list.scrollTop = scroll;
+    updateMemberCount(root);
   }
 
-  function setAllMembers(root, on) {
-    anggotaCache.forEach(function (a) {
-      selectedSet[a.id] = on;
+  function selectVisible(root) {
+    visibleAnggota(root).forEach(function (a) {
+      selectedAnggotaIds.add(Number(a.id));
     });
-    renderAnggotaList(root, qs(root, '#lxCariAnggota').value);
+    renderAnggotaList(root);
+  }
+
+  function clearMembers(root) {
+    selectedAnggotaIds.clear();
+    renderAnggotaList(root);
+  }
+
+  function setExportEnabled(root, on) {
+    exportReady = !!on;
+    ['#lxCsv', '#lxPrint'].forEach(function (sel) {
+      var btn = qs(root, sel);
+      if (!btn) return;
+      btn.disabled = !on;
+      btn.title = on ? '' : 'Terapkan filter dulu';
+    });
+  }
+
+  function refreshDateState(root) {
+    var dariEl = qs(root, '#lxDari');
+    var sampaiEl = qs(root, '#lxSampai');
+    var dari = dariEl ? dariEl.value : '';
+    var sampai = sampaiEl ? sampaiEl.value : '';
+    var today = formatLocalDate(new Date());
+    var msg = '';
+    if (dari && sampai && dari > sampai) msg = 'Tanggal awal tidak boleh lebih besar dari tanggal akhir.';
+    else if (sampai && sampai > today) msg = 'Tanggal akhir tidak boleh lewat hari ini.';
+    var err = qs(root, '#lxDateError');
+    if (err) err.textContent = msg;
+    if (dariEl) dariEl.classList.toggle('is-invalid', !!msg);
+    if (sampaiEl) sampaiEl.classList.toggle('is-invalid', !!msg);
+    var apply = qs(root, '#lxTerapkan');
+    if (apply) apply.disabled = !!msg || !dari || !sampai;
+    return !msg && !!dari && !!sampai;
+  }
+
+  function applyPreset(root, name) {
+    var today = new Date();
+    var from;
+    var to = today;
+    if (name === 'bulan-ini') {
+      from = new Date(today.getFullYear(), today.getMonth(), 1);
+    } else if (name === 'bulan-lalu') {
+      from = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+      to = new Date(today.getFullYear(), today.getMonth(), 0);
+    } else if (name === '30-hari') {
+      from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 29);
+    } else if (name === 'tahun-ini') {
+      from = new Date(today.getFullYear(), 0, 1);
+    } else {
+      return;
+    }
+    qs(root, '#lxDari').value = formatLocalDate(from);
+    qs(root, '#lxSampai').value = formatLocalDate(to);
+    refreshDateState(root);
+    setExportEnabled(root, false);
   }
 
   function validate(root) {
@@ -196,11 +289,11 @@
       setError(root, 'Tanggal awal dan tanggal akhir wajib diisi.');
       return null;
     }
-    if (dari > sampai) {
-      setError(root, 'Tanggal awal harus sebelum atau sama dengan tanggal akhir.');
+    if (!refreshDateState(root)) {
+      setError(root, '');
       return null;
     }
-    var ids = selectedIds(root);
+    var ids = selectedIds();
     if (!ids.length) {
       setError(root, 'Pilih minimal satu anggota.');
       return null;
@@ -218,7 +311,7 @@
       ids: ids,
       includeSimpanan: includeSimpanan,
       includePinjaman: includePinjaman,
-      anggota: selectedAnggota(root),
+      anggota: selectedAnggota(),
     };
   }
 
@@ -325,7 +418,7 @@
         '<p>Laporan Koperasi</p>' +
         '<p>Periode: ' +
         escapeHtml(formatDateId(f.dari)) +
-        ' sampai ' +
+        ' – ' +
         escapeHtml(formatDateId(f.sampai)) +
         '</p>' +
         '<p>Anggota terpilih: ' +
@@ -333,8 +426,15 @@
         '</p>';
     }
 
+    var period =
+      '<p class="laporan-export__period">Periode: ' +
+      escapeHtml(formatDateId(f.dari)) +
+      ' – ' +
+      escapeHtml(formatDateId(f.sampai)) +
+      '</p>';
+
     if (result.empty) {
-      preview.innerHTML = '<div class="glass-panel laporan-export__empty">Tidak ada data</div>';
+      preview.innerHTML = period + '<div class="glass-panel laporan-export__empty">Tidak ada data</div>';
       return;
     }
 
@@ -380,7 +480,7 @@
       })
       .join('');
 
-    var html = '<div class="kpi-grid">' +
+    var html = period + '<div class="kpi-grid">' +
       kpiCard('Total simpanan masuk', formatRupiah(result.totalSimpanan), result.simpanan.length + ' transaksi') +
       kpiCard('Pinjaman disalurkan', formatRupiah(result.totalDisalurkan), result.pinjaman.length + ' kontrak') +
       kpiCard('Total tunggakan', formatRupiah(result.totalTunggak), 'Status menunggak') +
@@ -458,21 +558,54 @@
   }
 
   function bind(root, data) {
-    qs(root, '#lxDari').value = firstOfMonthISO();
-    qs(root, '#lxSampai').value = todayISO();
-    renderAnggotaList(root, '');
+    var today = formatLocalDate(new Date());
+    var dariEl = qs(root, '#lxDari');
+    var sampaiEl = qs(root, '#lxSampai');
+    dariEl.value = firstOfMonthISO();
+    sampaiEl.value = today;
+    sampaiEl.max = today;
+    renderAnggotaList(root);
+    refreshDateState(root);
+    setExportEnabled(root, false);
 
-    qs(root, '#lxCariAnggota').addEventListener('input', function (e) {
-      renderAnggotaList(root, e.target.value);
-    });
-    qs(root, '#lxPilihSemua').addEventListener('click', function () {
-      if (!qs(root, '#lxAnggotaList').querySelectorAll('input[type="checkbox"]').length) {
-        renderAnggotaList(root, qs(root, '#lxCariAnggota').value);
+    root.addEventListener('input', function (e) {
+      if (e.target.id === 'lxCariAnggota') renderAnggotaList(root);
+      if (e.target.id === 'lxDari' || e.target.id === 'lxSampai') {
+        refreshDateState(root);
+        setExportEnabled(root, false);
       }
-      setAllMembers(root, true);
     });
-    qs(root, '#lxKosongkan').addEventListener('click', function () {
-      setAllMembers(root, false);
+
+    root.addEventListener('change', function (e) {
+      var cb = e.target.closest('[data-anggota-id]');
+      if (cb) {
+        var id = Number(cb.getAttribute('data-anggota-id'));
+        if (cb.checked) selectedAnggotaIds.add(id);
+        else selectedAnggotaIds.delete(id);
+        renderAnggotaList(root);
+        setExportEnabled(root, false);
+        return;
+      }
+      if (e.target.id === 'lxJenisSimpanan' || e.target.id === 'lxJenisPinjaman') {
+        setExportEnabled(root, false);
+      }
+    });
+
+    root.addEventListener('click', function (e) {
+      var preset = e.target.closest('[data-lx-preset]');
+      if (preset) {
+        applyPreset(root, preset.getAttribute('data-lx-preset'));
+        return;
+      }
+      if (e.target.closest('#lxPilihSemua')) {
+        selectVisible(root);
+        setExportEnabled(root, false);
+        return;
+      }
+      if (e.target.closest('#lxKosongkan')) {
+        clearMembers(root);
+        setExportEnabled(root, false);
+      }
     });
 
     qs(root, '#lxTerapkan').addEventListener('click', function () {
@@ -480,30 +613,25 @@
       if (!filters) return;
       lastResult = buildResult(filters, data);
       renderPreview(root, lastResult);
-      if (lastResult.empty) showToast('Tidak ada data', 'error');
-    });
-
-    qs(root, '#lxCsv').addEventListener('click', function () {
-      var filters = validate(root);
-      if (!filters) return;
-      var result = buildResult(filters, data);
-      lastResult = result;
-      renderPreview(root, result);
-      if (result.empty) {
+      if (lastResult.empty) {
+        setExportEnabled(root, false);
         showToast('Tidak ada data', 'error');
         return;
       }
-      downloadCsv(result);
+      setExportEnabled(root, true);
+    });
+
+    qs(root, '#lxCsv').addEventListener('click', function () {
+      if (!exportReady || !lastResult || lastResult.empty) {
+        showToast('Terapkan filter dulu', 'error');
+        return;
+      }
+      downloadCsv(lastResult);
     });
 
     qs(root, '#lxPrint').addEventListener('click', function () {
-      var filters = validate(root);
-      if (!filters) return;
-      var result = buildResult(filters, data);
-      lastResult = result;
-      renderPreview(root, result);
-      if (result.empty) {
-        showToast('Tidak ada data', 'error');
+      if (!exportReady || !lastResult || lastResult.empty) {
+        showToast('Terapkan filter dulu', 'error');
         return;
       }
       window.print();
@@ -524,10 +652,11 @@
     try {
       var data = await fetchAll();
       anggotaCache = data.anggota;
-      selectedSet = {};
-      anggotaCache.forEach(function (a) {
-        selectedSet[a.id] = true;
-      });
+      selectedAnggotaIds = new Set(
+        anggotaCache.map(function (a) {
+          return Number(a.id);
+        })
+      );
       bind(root, data);
     } catch (err) {
       setError(root, (err && err.message) || 'Gagal memuat data laporan.');

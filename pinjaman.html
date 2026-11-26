@@ -44,13 +44,13 @@
           <div class="page-head__actions no-print">
             <button type="button" class="btn btn--primary" id="btnAjukanPinjaman">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
-              Ajukan Pinjaman
+              Catat Pinjaman
             </button>
           </div>
         </div>
         <div class="filter-bar no-print">
           <div class="select-wrap">
-            <select id="pinjamanStatusFilter" aria-label="Filter status pinjaman">
+            <select class="form-select" id="pinjamanStatusFilter" aria-label="Filter status pinjaman">
               <option value="">Semua status</option>
               <option value="Diajukan">Diajukan</option>
               <option value="Lancar">Lancar</option>
@@ -84,16 +84,18 @@
   </div>
 
   <div class="modal-backdrop" id="formModalPinjaman" role="dialog" aria-modal="true" aria-labelledby="formModalPinjamanTitle" aria-hidden="true">
-    <div class="glass-panel modal modal--form">
-      <h2 class="modal__title" id="formModalPinjamanTitle">Ajukan Pinjaman</h2>
+    <div class="glass-panel modal modal--form modal--pinjaman">
+      <h2 class="modal__title" id="formModalPinjamanTitle">Catat Pinjaman</h2>
       <p class="modal__text">Catat pinjaman yang sudah disalurkan staff. Status awal: Lancar.</p>
-      <form id="formPinjaman" novalidate>
-        <div class="form-group">
+      <form id="formPinjaman" class="pinjaman-form-grid" novalidate>
+        <div class="form-group form-group--full">
           <label class="form-label" for="pinjaman_id_anggota">Anggota <span>*</span></label>
           <select class="form-select" id="pinjaman_id_anggota" name="pinjaman_id_anggota" required>
             <option value="">Pilih anggota aktif</option>
           </select>
           <span class="form-error" data-error="pinjaman_id_anggota"></span>
+          <p class="pinjaman-anggota-info" id="pinjamanAnggotaInfo">Pilih anggota untuk melihat pinjaman aktif.</p>
+          <p class="pinjaman-anggota-warn" id="pinjamanAnggotaWarn" hidden>Anggota ini sudah punya pinjaman berstatus Menunggak.</p>
         </div>
         <div class="form-group">
           <label class="form-label" for="pinjaman_jumlah">Jumlah Pinjaman <span>*</span></label>
@@ -111,14 +113,15 @@
           <span class="form-error" data-error="pinjaman_tgl"></span>
         </div>
         <div class="form-group">
-          <label class="form-label" for="pinjaman_sisa">Sisa Angsuran</label>
+          <label class="form-label" for="pinjaman_sisa">Sisa Angsuran (otomatis)</label>
           <input class="form-input" type="text" id="pinjaman_sisa" name="pinjaman_sisa" readonly>
         </div>
-        <div class="form-group">
-          <label class="form-label">Status</label>
-          <input class="form-input" type="text" value="Lancar" readonly>
+        <div class="form-group form-group--full">
+          <label class="form-label" for="pinjaman_status">Status</label>
+          <input class="form-input" type="text" id="pinjaman_status" value="Lancar" readonly>
+          <p class="form-hint">Pinjaman baru selalu dimulai dengan status Lancar.</p>
         </div>
-        <div class="modal__actions" style="margin-top: 0.5rem;">
+        <div class="modal__actions form-group--full">
           <button type="button" class="btn btn--ghost btn--sm" id="formModalPinjamanCancel">Batal</button>
           <button type="submit" class="btn btn--primary btn--sm">Simpan</button>
         </div>

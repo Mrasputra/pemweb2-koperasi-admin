@@ -591,8 +591,8 @@
             {
               label: 'Pokok',
               data: pokok,
-              borderColor: '#a78bfa',
-              backgroundColor: 'rgba(167, 139, 250, 0.1)',
+              borderColor: '#93c5fd',
+              backgroundColor: 'rgba(147, 197, 253, 0.1)',
               fill: true,
               tension: 0.35,
             },

@@ -101,16 +101,17 @@
       '<div class="laporan-export__controls glass-panel no-print">' +
       '<div class="laporan-filter__row">' +
       '<div class="form-group"><label class="form-label" for="lxDari">Dari tanggal</label>' +
-      '<input class="form-input" type="date" id="lxDari">' +
-      '<p class="form-hint">Kolom tanggal mengikuti bahasa browser. Hasil laporan memakai format Indonesia.</p></div>' +
+      '<input class="form-input" type="date" id="lxDari"></div>' +
       '<div class="form-group"><label class="form-label" for="lxSampai">Sampai tanggal</label>' +
       '<input class="form-input" type="date" id="lxSampai"></div>' +
+      '<div class="form-group"><span class="form-label">Preset</span>' +
       '<div class="laporan-filter__presets" role="group" aria-label="Preset periode">' +
       '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="bulan-ini">Bulan ini</button>' +
       '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="bulan-lalu">Bulan lalu</button>' +
       '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="30-hari">30 hari</button>' +
       '<button type="button" class="btn btn--ghost btn--sm" data-lx-preset="tahun-ini">Tahun ini</button>' +
-      '</div></div>' +
+      '</div></div></div>' +
+      '<p class="form-hint">Kolom tanggal mengikuti bahasa browser. Hasil laporan memakai format Indonesia.</p>' +
       '<p class="form-error" id="lxDateError" role="alert"></p>' +
       '<div class="laporan-filter__jenis">' +
       '<span class="form-label">Jenis data</span>' +

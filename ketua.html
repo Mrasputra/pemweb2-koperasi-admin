@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Dashboard Ketua — KSP Amanah Digital</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body data-page="ketua">
   <div class="app">
@@ -53,34 +52,6 @@
           <p class="laporan-export__error" id="ketuaFilterError" role="alert"></p>
         </section>
         <div class="kpi-grid no-print" id="dashboardKpi"></div>
-        <div class="chart-grid no-print">
-          <section class="glass-panel chart-panel">
-            <div class="chart-panel__head">
-              <div>
-                <h2 class="chart-panel__title">Tren Simpanan Bulanan</h2>
-                <p class="chart-panel__desc" id="chartSimpananDesc">Simpanan menurut jenis pada rentang tanggal</p>
-              </div>
-            </div>
-            <div class="chart-wrap"><canvas id="chartSimpanan"></canvas></div>
-            <div class="chart-stats">
-              <div><div class="chart-stat__label">Rata-rata Simpanan</div><div class="chart-stat__value" id="statAvg">—</div></div>
-              <div><div class="chart-stat__label">Arus Masuk</div><div class="chart-stat__value" id="statInflow">—</div></div>
-              <div><div class="chart-stat__label">Total Transaksi</div><div class="chart-stat__value" id="statTx">—</div></div>
-            </div>
-          </section>
-          <section class="glass-panel chart-panel chart-panel--split">
-            <div class="chart-panel__head">
-              <div>
-                <h2 class="chart-panel__title">Status Pinjaman</h2>
-                <p class="chart-panel__desc">Kolektibilitas portofolio pada rentang tanggal</p>
-              </div>
-            </div>
-            <div class="donut-row">
-              <div class="chart-wrap chart-wrap--donut"><canvas id="chartPinjaman"></canvas></div>
-              <div class="legend-list" id="donutLegend"></div>
-            </div>
-          </section>
-        </div>
         <section class="glass-panel table-panel no-print">
           <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Aktivitas Simpanan Terbaru</h2></div>
           <div class="table-scroll">

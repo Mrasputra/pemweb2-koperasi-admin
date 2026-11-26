@@ -106,19 +106,20 @@
   }
 
   function bindPasswordToggle() {
-    var btn = document.getElementById('loginPasswordToggle');
-    var input = document.getElementById('loginPassword');
-    if (!btn || !input) return;
-    var iconShow = btn.querySelector('.password-toggle__icon--show');
-    var iconHide = btn.querySelector('.password-toggle__icon--hide');
+    document.querySelectorAll('.password-toggle[data-password-target]').forEach(function (btn) {
+      var input = document.getElementById(btn.getAttribute('data-password-target'));
+      if (!input) return;
+      var iconShow = btn.querySelector('.password-toggle__icon--show');
+      var iconHide = btn.querySelector('.password-toggle__icon--hide');
 
-    btn.addEventListener('click', function () {
-      var reveal = input.type === 'password';
-      input.type = reveal ? 'text' : 'password';
-      btn.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
-      btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
-      if (iconShow) iconShow.hidden = reveal;
-      if (iconHide) iconHide.hidden = !reveal;
+      btn.addEventListener('click', function () {
+        var reveal = input.type === 'password';
+        input.type = reveal ? 'text' : 'password';
+        btn.setAttribute('aria-label', reveal ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        btn.setAttribute('aria-pressed', reveal ? 'true' : 'false');
+        if (iconShow) iconShow.hidden = reveal;
+        if (iconHide) iconHide.hidden = !reveal;
+      });
     });
   }
 
@@ -133,21 +134,54 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str);
   }
 
+  function resetSubmitButton(id, label) {
+    var btn = document.getElementById(id);
+    if (!btn) return;
+    btn.disabled = false;
+    btn.classList.remove('is-loading');
+    btn.textContent = label;
+  }
+
+  function clearAuthFeedback() {
+    ['loginError', 'loginNotice', 'registerError', 'registerNotice'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) {
+        el.hidden = true;
+        el.textContent = '';
+      }
+    });
+    resetSubmitButton('loginSubmit', 'Masuk');
+    resetSubmitButton('registerSubmit', 'Daftar');
+  }
+
   function setAuthTab(which) {
-    var loginTab = document.querySelector('[data-auth-tab="login"]');
-    var registerTab = document.querySelector('[data-auth-tab="register"]');
+    var loginTab = document.getElementById('tabLogin');
+    var registerTab = document.getElementById('tabRegister');
     var loginForm = document.getElementById('loginForm');
     var registerForm = document.getElementById('registerForm');
-    if (loginTab) loginTab.classList.toggle('is-active', which === 'login');
-    if (registerTab) registerTab.classList.toggle('is-active', which === 'register');
-    if (loginForm) loginForm.hidden = which !== 'login';
-    if (registerForm) registerForm.hidden = which !== 'register';
+    var isLogin = which !== 'register';
+    if (loginTab) {
+      loginTab.classList.toggle('is-active', isLogin);
+      loginTab.setAttribute('aria-selected', isLogin ? 'true' : 'false');
+    }
+    if (registerTab) {
+      registerTab.classList.toggle('is-active', !isLogin);
+      registerTab.setAttribute('aria-selected', isLogin ? 'false' : 'true');
+    }
+    if (loginForm) loginForm.hidden = !isLogin;
+    if (registerForm) registerForm.hidden = isLogin;
+    clearAuthFeedback();
   }
 
   function bindAuthTabs() {
     document.querySelectorAll('[data-auth-tab]').forEach(function (btn) {
       btn.addEventListener('click', function () {
         setAuthTab(btn.getAttribute('data-auth-tab'));
+      });
+    });
+    document.querySelectorAll('[data-auth-goto]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setAuthTab(btn.getAttribute('data-auth-goto'));
       });
     });
   }
@@ -198,11 +232,12 @@
           await client.auth.signOut();
         }
         form.reset();
-        if (noticeEl) {
-          noticeEl.hidden = false;
-          noticeEl.textContent = 'Pendaftaran berhasil! Akun Anda menunggu persetujuan Staff sebelum bisa masuk.';
-        }
         setAuthTab('login');
+        var loginNoticeEl = document.getElementById('loginNotice');
+        if (loginNoticeEl) {
+          loginNoticeEl.hidden = false;
+          loginNoticeEl.textContent = 'Pendaftaran berhasil. Akun Anda menunggu persetujuan pengurus.';
+        }
       } catch (err) {
         fail(mapAuthError(err));
       } finally {
@@ -230,6 +265,7 @@
   async function handleLoginPage() {
     var form = document.getElementById('loginForm');
     bindAuthTabs();
+    if (window.location.hash === '#daftar') setAuthTab('register');
     var client = createClient();
     if (client) bindRegisterForm(client);
     bindPasswordToggle();

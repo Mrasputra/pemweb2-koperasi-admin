@@ -9,7 +9,7 @@
 <body class="login-body" data-page="login">
   <main class="login-wrap">
     <section class="glass-panel login-card">
-      <div class="sidebar__brand" style="padding: 0 0 1.25rem;">
+      <div class="login-card__brand">
         <div class="sidebar__logo" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
         </div>
@@ -18,21 +18,23 @@
           <div class="sidebar__subtitle">Masuk sesuai peran Anda</div>
         </div>
       </div>
-      <div class="auth-tabs" role="tablist">
-        <button type="button" class="auth-tab is-active" data-auth-tab="login" role="tab">Masuk</button>
-        <button type="button" class="auth-tab" data-auth-tab="register" role="tab">Daftar</button>
+
+      <div class="auth-tabs" role="tablist" aria-label="Pilihan akun">
+        <button type="button" class="auth-tab is-active" id="tabLogin" role="tab" aria-selected="true" aria-controls="panelLogin" data-auth-tab="login">Masuk</button>
+        <button type="button" class="auth-tab" id="tabRegister" role="tab" aria-selected="false" aria-controls="panelRegister" data-auth-tab="register">Daftar</button>
       </div>
-      <form id="loginForm" class="login-form" novalidate>
+
+      <form id="loginForm" class="login-form" role="tabpanel" aria-labelledby="tabLogin" novalidate>
         <div class="login-form__fields">
           <div class="form-group">
             <label class="form-label" for="loginEmail">Email</label>
-            <input class="form-input" type="email" id="loginEmail" autocomplete="username" placeholder="nama@koperasi.id" required>
+            <input class="form-input" type="email" id="loginEmail" autocomplete="username" placeholder="nama@email.com" required>
           </div>
           <div class="form-group">
             <label class="form-label" for="loginPassword">Kata sandi</label>
             <div class="password-field">
               <input class="form-input" type="password" id="loginPassword" autocomplete="current-password" placeholder="••••••••" required>
-              <button type="button" class="password-toggle" id="loginPasswordToggle" aria-label="Tampilkan kata sandi" aria-pressed="false">
+              <button type="button" class="password-toggle" data-password-target="loginPassword" aria-label="Tampilkan kata sandi" aria-pressed="false">
                 <svg class="password-toggle__icon password-toggle__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
                 <svg class="password-toggle__icon password-toggle__icon--hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" hidden aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/><path d="M14.12 14.12a3 3 0 0 1-4.24-4.24"/></svg>
               </button>
@@ -40,11 +42,14 @@
           </div>
         </div>
         <div class="login-form__actions">
+          <p class="login-notice" id="loginNotice" hidden></p>
           <p class="login-error" id="loginError" hidden></p>
           <button type="submit" class="btn btn--primary btn--block" id="loginSubmit">Masuk</button>
+          <p class="login-switch">Belum punya akun? <button type="button" class="login-switch__link" data-auth-goto="register">Daftar</button></p>
         </div>
       </form>
-      <form id="registerForm" class="login-form" novalidate hidden>
+
+      <form id="registerForm" class="login-form" role="tabpanel" aria-labelledby="tabRegister" hidden novalidate>
         <div class="login-form__fields">
           <div class="form-group">
             <label class="form-label" for="regNama">Nama lengkap</label>
@@ -56,20 +61,34 @@
           </div>
           <div class="form-group">
             <label class="form-label" for="regPassword">Kata sandi</label>
-            <input class="form-input" type="password" id="regPassword" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
+            <div class="password-field">
+              <input class="form-input" type="password" id="regPassword" autocomplete="new-password" placeholder="Minimal 8 karakter" required>
+              <button type="button" class="password-toggle" data-password-target="regPassword" aria-label="Tampilkan kata sandi" aria-pressed="false">
+                <svg class="password-toggle__icon password-toggle__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="password-toggle__icon password-toggle__icon--hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" hidden aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/><path d="M14.12 14.12a3 3 0 0 1-4.24-4.24"/></svg>
+              </button>
+            </div>
+            <span class="form-hint">Minimal 8 karakter</span>
           </div>
           <div class="form-group">
             <label class="form-label" for="regConfirm">Konfirmasi kata sandi</label>
-            <input class="form-input" type="password" id="regConfirm" autocomplete="new-password" placeholder="Ulangi kata sandi" required>
+            <div class="password-field">
+              <input class="form-input" type="password" id="regConfirm" autocomplete="new-password" placeholder="Ulangi kata sandi" required>
+              <button type="button" class="password-toggle" data-password-target="regConfirm" aria-label="Tampilkan kata sandi" aria-pressed="false">
+                <svg class="password-toggle__icon password-toggle__icon--show" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                <svg class="password-toggle__icon password-toggle__icon--hide" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" hidden aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/><path d="M14.12 14.12a3 3 0 0 1-4.24-4.24"/></svg>
+              </button>
+            </div>
           </div>
         </div>
         <div class="login-form__actions">
           <p class="login-notice" id="registerNotice" hidden></p>
           <p class="login-error" id="registerError" hidden></p>
           <button type="submit" class="btn btn--primary btn--block" id="registerSubmit">Daftar</button>
+          <p class="login-switch login-switch--note">Akun baru perlu disetujui pengurus sebelum bisa masuk.</p>
+          <p class="login-switch">Sudah punya akun? <button type="button" class="login-switch__link" data-auth-goto="login">Masuk</button></p>
         </div>
       </form>
-      <p class="login-hint" id="loginHint">Pendaftar baru berstatus menunggu persetujuan pengurus. Keamanan data diatur RLS di database.</p>
     </section>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>

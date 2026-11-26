@@ -1773,6 +1773,10 @@ textarea {
 
 /* ——— Login & loading ——— */
 
+[hidden] {
+  display: none !important;
+}
+
 .login-body {
   min-height: 100vh;
   display: flex;
@@ -1781,15 +1785,46 @@ textarea {
   padding: 1.5rem;
 }
 
+@media (max-width: 480px) {
+  .login-body {
+    padding: 1rem;
+    align-items: flex-start;
+  }
+}
+
 .login-wrap {
   width: 100%;
-  max-width: 420px;
+  max-width: 440px;
   position: relative;
   z-index: 1;
 }
 
 .login-card {
-  padding: 1.75rem 1.5rem;
+  padding: 1.875rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.login-card__brand {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-form {
+    animation: loginPanelIn 0.18s ease;
+  }
+}
+
+@keyframes loginPanelIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .auth-tabs {
@@ -1805,6 +1840,10 @@ textarea {
 
 .auth-tab {
   flex: 1;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 0.5rem 0.75rem;
   border: none;
   border-radius: 9px;
@@ -1847,7 +1886,7 @@ textarea {
 .login-form__actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 1rem;
 }
 
 .login-card .form-input {
@@ -1855,8 +1894,37 @@ textarea {
 }
 
 .login-card .form-input::placeholder {
-  color: #d7e3f4;
+  color: rgba(255, 255, 255, 0.45);
   opacity: 1;
+}
+
+.login-switch {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.login-switch--note {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.login-switch__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.login-switch__link:hover,
+.login-switch__link:focus-visible {
+  color: #ffffff;
 }
 
 .password-field {

@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Profil Saya — KSP Amanah Digital</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="anggota-profil">
+  <div class="app">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <div class="sidebar__logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+        <div><div class="sidebar__title">KSP Amanah Digital</div><div class="sidebar__subtitle">Portal Anggota</div></div>
+      </div>
+      <nav class="nav">
+        <a href="anggota-dashboard.html" class="nav__link">Akun Saya</a>
+        <a href="anggota-profil.html" class="nav__link is-active">Profil Saya</a>
+      </nav>
+      <div class="sidebar__footer">
+        <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
+        <a href="login.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a>
+      </div>
+    </aside>
+    <div class="main-wrap">
+      <header class="header">
+        <button type="button" class="header__menu-btn" id="menuToggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <nav class="breadcrumb"><a href="anggota-dashboard.html">Portal Anggota</a><span class="breadcrumb__sep">›</span><span class="breadcrumb__current">Profil Saya</span></nav>
+        <div class="header__actions">
+          <div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Anggota</div></div></div>
+        </div>
+      </header>
+      <main class="content">
+        <div class="page-head">
+          <div>
+            <h1 class="page-head__title">Profil Saya</h1>
+            <div class="page-head__meta">Informasi akun dan data diri keanggotaan Anda</div>
+          </div>
+        </div>
+
+        <p class="page-head__meta" id="profilLoading" style="margin-bottom:1rem;">Memuat profil...</p>
+        <section class="glass-panel profile-card" id="profilBelumTersambung" hidden>
+          <p class="page-head__meta">Data keanggotaan Anda belum dihubungkan. Hubungi pengurus.</p>
+        </section>
+
+        <div id="profilContent" hidden>
+          <section class="glass-panel profile-card">
+            <h2 class="chart-panel__title" style="margin-bottom: 0.85rem;">Informasi Akun</h2>
+            <div class="profile-card__grid" id="profilAkunInfo"></div>
+          </section>
+
+          <section class="glass-panel profile-card">
+            <h2 class="chart-panel__title" style="margin-bottom: 0.85rem;">Data Diri</h2>
+            <form id="formProfil" novalidate>
+              <div class="form-group">
+                <label class="form-label" for="prof_nama">Nama Lengkap <span>*</span></label>
+                <input class="form-input" type="text" id="prof_nama" autocomplete="name" required>
+                <span class="form-error" data-error="prof_nama"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof_alamat">Alamat Domisili <span>*</span></label>
+                <textarea class="form-textarea" id="prof_alamat" rows="3" required></textarea>
+                <span class="form-error" data-error="prof_alamat"></span>
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="prof_no_hp">No. Handphone <span>*</span></label>
+                <input class="form-input" type="tel" id="prof_no_hp" inputmode="tel" placeholder="Contoh: 081234567890 atau +6281234567890" required>
+                <span class="form-error" data-error="prof_no_hp"></span>
+              </div>
+              <div class="modal__actions" style="margin-top: 0.5rem;">
+                <button type="button" class="btn btn--ghost btn--sm" id="profBatal">Batal</button>
+                <button type="submit" class="btn btn--primary btn--sm" id="profSimpan">Simpan Perubahan</button>
+              </div>
+            </form>
+          </section>
+        </div>
+      </main>
+      <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+  <script src="anggota-profil.js"></script>
+</body>
+</html>

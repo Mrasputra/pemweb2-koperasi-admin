@@ -858,6 +858,34 @@ textarea {
   margin-bottom: 1rem;
 }
 
+.lengkapi-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1rem;
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+.lengkapi-banner__title {
+  font-weight: 700;
+  color: #fde68a;
+  margin-bottom: 0.2rem;
+}
+
+.lengkapi-banner__text {
+  font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+
+@media (max-width: 560px) {
+  .lengkapi-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
 .profile-card__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -13,7 +13,7 @@
   var ROLE_PAGES = {
     staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html', 'pengajuan.html', 'users.html'],
     ketua: ['ketua.html'],
-    anggota: ['anggota-dashboard.html'],
+    anggota: ['anggota-dashboard.html', 'anggota-profil.html'],
   };
 
   var ROLE_LABEL = {

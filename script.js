@@ -1339,7 +1339,19 @@
       if (card) card.innerHTML = '<p class="page-head__meta">Data keanggotaan Anda belum dihubungkan. Hubungi pengurus.</p>';
       if (meta) meta.textContent = 'Data keanggotaan belum dihubungkan';
       kpi.innerHTML = '';
+      var bannerEl = document.getElementById('anggotaLengkapiBanner');
+      if (bannerEl) bannerEl.innerHTML = '';
       return;
+    }
+
+    var banner = document.getElementById('anggotaLengkapiBanner');
+    if (banner) {
+      var perluLengkapi = !mine.alamat || !String(mine.alamat).trim() || !mine.no_hp || !String(mine.no_hp).trim();
+      banner.innerHTML = perluLengkapi
+        ? '<div class="glass-panel lengkapi-banner"><div><div class="lengkapi-banner__title">Lengkapi profil Anda</div>' +
+          '<div class="lengkapi-banner__text">Alamat domisili dan nomor handphone belum diisi. Lengkapi data diri agar pengurus dapat menghubungi Anda.</div></div>' +
+          '<a href="anggota-profil.html" class="btn btn--primary btn--sm">Lengkapi Profil</a></div>'
+        : '';
     }
 
     if (meta) meta.textContent = mine.nama + ' · ' + mine.no_anggota;

@@ -86,11 +86,11 @@
         e.preventDefault();
         var client = createClient();
         if (!client) {
-          window.location.href = 'login.html';
+          window.location.href = 'index.html';
           return;
         }
         client.auth.signOut().finally(function () {
-          window.location.href = 'login.html';
+          window.location.href = 'index.html';
         });
       });
     });
@@ -266,6 +266,9 @@
     var form = document.getElementById('loginForm');
     bindAuthTabs();
     if (window.location.hash === '#daftar') setAuthTab('register');
+    window.addEventListener('hashchange', function () {
+      if (window.location.hash === '#daftar') setAuthTab('register');
+    });
     var client = createClient();
     if (client) bindRegisterForm(client);
     bindPasswordToggle();

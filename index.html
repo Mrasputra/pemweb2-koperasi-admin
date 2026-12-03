@@ -2,11 +2,555 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8">
-  <meta http-equiv="refresh" content="0; url=login.html">
-  <title>Redirecting...</title>
-  <script>location.replace('login.html');</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KSP Amanah Digital — Koperasi Simpan Pinjam Modern &amp; Transparan</title>
+  <meta name="description" content="KSP Amanah Digital adalah layanan koperasi simpan pinjam berbasis digital untuk mencatat simpanan, mengajukan pinjaman, dan memantau riwayat keanggotaan secara transparan.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="landing.css">
 </head>
-<body>
-  <p>Mengarahkan ke <a href="login.html">halaman masuk</a>...</p>
+<body class="landing-body">
+  <a href="#konten-utama" class="skip-link">Lewati ke konten</a>
+
+  <header class="land-header">
+    <div class="land-container land-nav">
+      <a href="#beranda" class="land-brand" aria-label="KSP Amanah — Beranda">
+        <span class="land-brand__logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+            <polyline points="9 22 9 12 15 12 15 22"/>
+          </svg>
+        </span>
+        <span>KSP Amanah</span>
+      </a>
+
+      <nav class="land-links" aria-label="Navigasi utama">
+        <a href="#beranda">Beranda</a>
+        <a href="#tentang">Tentang</a>
+        <a href="#layanan">Layanan</a>
+        <a href="#cara-bergabung">Cara Bergabung</a>
+        <a href="#faq">FAQ</a>
+        <a href="#kontak">Kontak</a>
+      </nav>
+
+      <div class="land-auth" id="landAuthActions">
+        <a href="login.html" class="btn btn--outline btn--sm">Masuk</a>
+        <a href="login.html#daftar" class="btn btn--primary btn--sm">Daftar Anggota</a>
+      </div>
+
+      <button type="button" class="land-burger" id="landMenuBtn" aria-expanded="false" aria-controls="landMobileMenu" aria-label="Buka menu navigasi">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="3" y1="6" x2="21" y2="6"/>
+          <line x1="3" y1="12" x2="21" y2="12"/>
+          <line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="land-mobile-menu" id="landMobileMenu" hidden>
+      <nav class="land-mobile-menu__links" aria-label="Navigasi mobile">
+        <a href="#beranda">Beranda</a>
+        <a href="#tentang">Tentang</a>
+        <a href="#layanan">Layanan</a>
+        <a href="#cara-bergabung">Cara Bergabung</a>
+        <a href="#faq">FAQ</a>
+        <a href="#kontak">Kontak</a>
+      </nav>
+      <div class="land-mobile-menu__auth" id="landMobileAuthActions">
+        <a href="login.html" class="btn btn--outline btn--block">Masuk</a>
+        <a href="login.html#daftar" class="btn btn--primary btn--block">Daftar Anggota</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="konten-utama">
+    <!-- 1. Hero -->
+    <section class="land-hero" id="beranda" aria-labelledby="hero-title">
+      <div class="land-container land-hero__grid">
+        <div>
+          <span class="pill land-hero__eyebrow">Koperasi Simpan Pinjam Digital</span>
+          <h1 class="land-hero__title" id="hero-title">Menabung tertata, pinjaman terasa lebih tenang.</h1>
+          <p class="land-hero__desc">
+            KSP Amanah Digital membantu anggota mengelola simpanan pokok, wajib, dan sukarela serta memantau pengajuan pinjaman dalam satu portal koperasi yang rapi dan transparan.
+          </p>
+          <div class="land-hero__actions">
+            <a href="login.html#daftar" class="btn btn--primary">Daftar Anggota</a>
+            <a href="#layanan" class="btn btn--ghost">Lihat Layanan</a>
+          </div>
+        </div>
+
+        <div class="hero-visual" aria-label="Contoh tampilan ringkasan anggota">
+          <article class="glass-panel hero-mock hero-mock--primary">
+            <div class="hero-mock__head">
+              <span class="hero-mock__tag">Contoh tampilan · Simpanan</span>
+              <span class="badge badge--success"><span class="badge__dot"></span>Aktif</span>
+            </div>
+            <div class="hero-mock__amount">Rp 4.250.000</div>
+            <div class="hero-mock__rows">
+              <div>
+                <div class="hero-mock__item-label">Pokok</div>
+                <div class="hero-mock__item-val">Rp 500.000</div>
+              </div>
+              <div>
+                <div class="hero-mock__item-label">Wajib</div>
+                <div class="hero-mock__item-val">Rp 2.400.000</div>
+              </div>
+              <div>
+                <div class="hero-mock__item-label">Sukarela</div>
+                <div class="hero-mock__item-val">Rp 1.350.000</div>
+              </div>
+            </div>
+          </article>
+
+          <article class="glass-panel hero-mock hero-mock--secondary">
+            <div class="hero-mock__head">
+              <span class="hero-mock__tag">Contoh tampilan · Pinjaman</span>
+              <span class="badge badge--info">Lancar</span>
+            </div>
+            <div class="hero-mock__subrow">
+              <span class="hero-mock__title">Pinjaman Anggota</span>
+              <span class="hero-mock__meta">Sisa Rp 1.800.000</span>
+            </div>
+            <p class="hero-mock__meta">Ilustrasi pantauan status angsuran anggota di portal.</p>
+            <div class="hero-mock__track" aria-hidden="true">
+              <div class="hero-mock__bar"></div>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. Tentang KSP Amanah -->
+    <section class="land-section" id="tentang" aria-labelledby="tentang-title">
+      <div class="land-container">
+        <div class="land-section__head">
+          <span class="pill">Tentang KSP Amanah</span>
+          <h2 class="land-section__title" id="tentang-title">Koperasi berbasis anggota dengan pencatatan digital yang jelas.</h2>
+          <p class="land-section__sub">
+            KSP Amanah Digital hadir untuk mendampingi anggota mengelola keuangan bersama secara tertib, terstruktur, dan mudah dipantau kapan saja.
+          </p>
+        </div>
+
+        <div class="about-vm-grid">
+          <article class="glass-panel about-card">
+            <h3 class="about-card__title">Visi</h3>
+            <p class="about-card__text">
+              Menjadi koperasi simpan pinjam yang amanah, sehat, dan dipercaya anggota melalui pengelolaan layanan yang tertib dan modern.
+            </p>
+          </article>
+
+          <article class="glass-panel about-card">
+            <h3 class="about-card__title">Misi</h3>
+            <ul class="about-list">
+              <li>Menyelenggarakan layanan simpanan dan pinjaman yang tertib administrasi bagi seluruh anggota.</li>
+              <li>Menyediakan akses informasi saldo simpanan, status pinjaman, dan riwayat transaksi secara transparan.</li>
+              <li>Memberikan pelayanan pengurus yang responsif dan ramah kepada setiap anggota.</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="pillars-grid">
+          <article class="glass-panel pillar-card">
+            <div class="pillar-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                <polyline points="9 12 11 14 15 10"/>
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Transparan</h3>
+            <p class="pillar-card__desc">Setiap transaksi simpanan, pengajuan, dan status pinjaman tercatat jelas dengan status persetujuan yang bisa dipantau langsung oleh anggota.</p>
+          </article>
+
+          <article class="glass-panel pillar-card">
+            <div class="pillar-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="16" rx="3"/>
+                <path d="M7 9h10M7 13h6"/>
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Mudah</h3>
+            <p class="pillar-card__desc">Pendaftaran akun, pengajuan simpanan, pengajuan pinjaman, dan pembaruan profil diri dapat dilakukan dari satu portal tanpa prosedur berbelit.</p>
+          </article>
+
+          <article class="glass-panel pillar-card">
+            <div class="pillar-card__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
+                <circle cx="9" cy="7" r="4"/>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+            </div>
+            <h3 class="pillar-card__title">Pelayanan</h3>
+            <p class="pillar-card__desc">Pengurus dan ketua koperasi memproses persetujuan pengajuan secara terukur demi menjaga kesehatan kas dan kenyamanan bersama.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. Layanan -->
+    <section class="land-section land-section--light" id="layanan" aria-labelledby="layanan-title">
+      <div class="land-container">
+        <div class="land-section__head">
+          <span class="pill">Layanan Koperasi</span>
+          <h2 class="land-section__title" id="layanan-title">Simpanan terencana dan pinjaman sesuai ketentuan koperasi.</h2>
+          <p class="land-section__sub">
+            Seluruh ketentuan nominal, jasa, dan jangka waktu mengikuti peraturan resmi yang disepakati pengurus dan anggota koperasi.
+          </p>
+        </div>
+
+        <div class="services-grid">
+          <article class="glass-panel service-card">
+            <div class="service-card__head">
+              <h3 class="service-card__title">Layanan Simpanan</h3>
+              <span class="badge badge--success">3 Jenis</span>
+            </div>
+            <p class="service-card__desc">
+              Simpanan anggota dicatat secara terpisah berdasarkan jenisnya, dengan besaran mengikuti ketentuan koperasi.
+            </p>
+            <div class="service-sublist">
+              <div class="service-subitem">
+                <div class="service-subitem__name">Simpanan Pokok</div>
+                <p class="service-subitem__text">Setoran awal saat bergabung menjadi anggota koperasi; besaran mengikuti ketentuan koperasi.</p>
+              </div>
+              <div class="service-subitem">
+                <div class="service-subitem__name">Simpanan Wajib</div>
+                <p class="service-subitem__text">Setoran rutin berkala selama menjadi anggota aktif; besaran mengikuti ketentuan koperasi.</p>
+              </div>
+              <div class="service-subitem">
+                <div class="service-subitem__name">Simpanan Sukarela</div>
+                <p class="service-subitem__text">Setoran tambahan fleksibel sesuai kemampuan anggota; besaran mengikuti ketentuan koperasi.</p>
+              </div>
+            </div>
+          </article>
+
+          <article class="glass-panel service-card">
+            <div class="service-card__head">
+              <h3 class="service-card__title">Layanan Pinjaman</h3>
+              <span class="badge badge--info">Terpantau</span>
+            </div>
+            <p class="service-card__desc">
+              Anggota terdaftar dapat mengajukan pinjaman langsung melalui portal dan memantau persetujuan serta sisa angsuran hingga lunas.
+            </p>
+            <div class="service-sublist">
+              <div class="service-subitem">
+                <div class="service-subitem__name">Pengajuan &amp; Persetujuan</div>
+                <p class="service-subitem__text">Setiap pengajuan masuk berstatus Diajukan dan ditinjau oleh pengurus sebelum disetujui menjadi Lancar.</p>
+              </div>
+              <div class="service-subitem">
+                <div class="service-subitem__name">Ketentuan Plafon, Jasa &amp; Tenor</div>
+                <p class="service-subitem__text">Plafon, jasa pinjaman, biaya administrasi, dan tenor mengikuti ketentuan koperasi (contoh pengajuan di form: 12 bulan).</p>
+              </div>
+              <div class="service-subitem">
+                <div class="service-subitem__name">Pemantauan Status</div>
+                <p class="service-subitem__text">Status pinjaman tercatat transparan: Diajukan, Lancar, Menunggak, Lunas, atau Ditolak.</p>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="glass-panel req-panel">
+          <h3 class="req-panel__title">Persyaratan Umum Keanggotaan &amp; Layanan</h3>
+          <ul class="req-list">
+            <li>Mendaftarkan akun dengan nama lengkap dan email aktif melalui halaman pendaftaran.</li>
+            <li>Akun telah disetujui pengurus dan terhubung dengan data keanggotaan aktif.</li>
+            <li>Melengkapi data diri anggota (nama lengkap, alamat domisili, dan nomor handphone).</li>
+            <li>Ketentuan nominal, jasa, dan batas pinjaman mengikuti ketentuan koperasi yang berlaku.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. Cara Menjadi Anggota -->
+    <section class="land-section" id="cara-bergabung" aria-labelledby="cara-title">
+      <div class="land-container">
+        <div class="land-section__head">
+          <span class="pill">Cara Bergabung</span>
+          <h2 class="land-section__title" id="cara-title">Empat langkah sederhana menjadi anggota aktif.</h2>
+          <p class="land-section__sub">
+            Alur pendaftaran dirancang ringkas dan sepenuhnya terintegrasi dengan persetujuan pengurus di dalam sistem.
+          </p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="glass-panel step-card">
+            <span class="step-card__num" aria-hidden="true">01</span>
+            <h3 class="step-card__title">Daftar akun</h3>
+            <p class="step-card__desc">Buat akun anggota lewat tab Daftar dengan mengisi nama lengkap, email, dan kata sandi minimal 8 karakter.</p>
+          </article>
+
+          <article class="glass-panel step-card">
+            <span class="step-card__num" aria-hidden="true">02</span>
+            <h3 class="step-card__title">Lengkapi data</h3>
+            <p class="step-card__desc">Setelah masuk ke portal anggota, lengkapi alamat domisili dan nomor handphone Anda pada halaman Profil Saya.</p>
+          </article>
+
+          <article class="glass-panel step-card">
+            <span class="step-card__num" aria-hidden="true">03</span>
+            <h3 class="step-card__title">Persetujuan pengurus</h3>
+            <p class="step-card__desc">Pengurus meninjau pendaftaran Anda, mengaktifkan akun, dan menghubungkannya ke nomor anggota koperasi.</p>
+          </article>
+
+          <article class="glass-panel step-card">
+            <span class="step-card__num" aria-hidden="true">04</span>
+            <h3 class="step-card__title">Mulai menabung dan meminjam</h3>
+            <p class="step-card__desc">Ajukan setoran simpanan maupun pinjaman secara digital dan pantau riwayatnya kapan saja.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. Layanan Digital -->
+    <section class="land-section" id="layanan-digital" aria-labelledby="digital-title">
+      <div class="land-container digital-grid">
+        <div>
+          <div class="land-section__head">
+            <span class="pill">Portal Anggota</span>
+            <h2 class="land-section__title" id="digital-title">Satu tempat untuk memantau simpanan dan pinjaman Anda.</h2>
+            <p class="land-section__sub">
+              Setiap anggota yang telah aktif mendapat akses langsung ke portal pribadi untuk mengelola kebutuhan koperasinya.
+            </p>
+          </div>
+
+          <ul class="feature-list">
+            <li>
+              <span class="feature-list__check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <div>
+                <div class="feature-list__title">Lihat simpanan dan pinjaman</div>
+                <p class="feature-list__desc">Ringkasan total simpanan (Pokok, Wajib, Sukarela), jumlah pinjaman aktif, serta sisa angsuran terbaru.</p>
+              </div>
+            </li>
+            <li>
+              <span class="feature-list__check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <div>
+                <div class="feature-list__title">Ajukan simpanan atau pinjaman</div>
+                <p class="feature-list__desc">Kirim pengajuan simpanan (status Menunggu) atau pinjaman (status Diajukan) langsung dari halaman Akun Saya.</p>
+              </div>
+            </li>
+            <li>
+              <span class="feature-list__check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <div>
+                <div class="feature-list__title">Riwayat transaksi lengkap</div>
+                <p class="feature-list__desc">Daftar riwayat simpanan dan riwayat pinjaman beserta tanggal, nominal, tenor, dan status persetujuannya.</p>
+              </div>
+            </li>
+            <li>
+              <span class="feature-list__check" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <div>
+                <div class="feature-list__title">Kelola profil diri</div>
+                <p class="feature-list__desc">Lihat informasi nomor anggota, email, dan status keanggotaan serta perbarui nama, alamat, dan nomor handphone.</p>
+              </div>
+            </li>
+          </ul>
+
+          <a href="login.html" class="btn btn--primary">Masuk ke Portal Anggota</a>
+        </div>
+
+        <aside class="glass-panel portal-preview" aria-label="Pratinjau contoh dashboard anggota">
+          <div class="portal-preview__top">
+            <div>
+              <div class="portal-preview__title">Ringkasan Akun Anggota</div>
+              <div class="hero-mock__meta">Pratinjau portal · data contoh</div>
+            </div>
+            <span class="badge badge--warning">Contoh</span>
+          </div>
+
+          <div class="portal-preview__kpis">
+            <div class="portal-preview__kpi">
+              <div class="portal-preview__kpi-label">Total Simpanan (contoh)</div>
+              <div class="portal-preview__kpi-val">Rp 4.250.000</div>
+              <div class="portal-preview__kpi-sub">Pokok · Wajib · Sukarela</div>
+            </div>
+            <div class="portal-preview__kpi">
+              <div class="portal-preview__kpi-label">Pinjaman Aktif (contoh)</div>
+              <div class="portal-preview__kpi-val">1 Kontrak</div>
+              <div class="portal-preview__kpi-sub">Sisa contoh Rp 1.800.000</div>
+            </div>
+          </div>
+
+          <div class="portal-preview__actions">
+            <span class="btn btn--primary btn--sm" aria-hidden="true">+ Ajukan Simpanan</span>
+            <span class="btn btn--outline btn--sm" aria-hidden="true">+ Ajukan Pinjaman</span>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- 6. FAQ -->
+    <section class="land-section land-section--light" id="faq" aria-labelledby="faq-title">
+      <div class="land-container">
+        <div class="land-section__head">
+          <span class="pill">Pertanyaan Umum</span>
+          <h2 class="land-section__title" id="faq-title">Hal yang sering ditanyakan calon anggota.</h2>
+          <p class="land-section__sub">
+            Klik setiap pertanyaan di bawah ini untuk melihat penjelasan singkatnya.
+          </p>
+        </div>
+
+        <div class="faq-list">
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Bagaimana cara mendaftar menjadi anggota KSP Amanah Digital?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Klik tombol <strong>Daftar Anggota</strong> pada halaman ini, lalu isi nama lengkap, email, dan kata sandi pada tab Daftar. Setelah terdaftar, akun Anda menunggu persetujuan pengurus sebelum dapat digunakan untuk masuk.
+            </div>
+          </details>
+
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Mengapa saya belum bisa langsung masuk setelah mendaftar?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Setiap pendaftaran akun baru berstatus menunggu persetujuan agar pengurus dapat memverifikasi identitas anggota dan menghubungkan akun Anda dengan nomor anggota resmi di koperasi.
+            </div>
+          </details>
+
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Apa saja jenis simpanan yang tersedia di koperasi?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Koperasi menyediakan Simpanan Pokok, Simpanan Wajib, dan Simpanan Sukarela. Ketiga jenis simpanan tersebut tercatat terpisah di portal anggota dengan besaran mengikuti ketentuan koperasi.
+            </div>
+          </details>
+
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Bagaimana proses pengajuan simpanan dan pinjaman di portal?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Setelah masuk ke halaman Akun Saya, gunakan tombol Ajukan Simpanan atau Ajukan Pinjaman. Pengajuan akan berstatus Menunggu/Diajukan sampai disetujui atau ditolak oleh pengurus.
+            </div>
+          </details>
+
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Apakah anggota bisa memperbarui alamat dan nomor handphone sendiri?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Ya. Di menu Profil Saya, anggota dapat memperbarui nama lengkap, alamat domisili, dan nomor handphone miliknya sendiri. Nomor anggota dan status keanggotaan tetap dikelola oleh pengurus.
+            </div>
+          </details>
+
+          <details class="glass-panel faq-item">
+            <summary class="faq-item__q">
+              <span>Bagaimana aturan nominal, jasa, dan tenor pinjaman ditentukan?</span>
+              <span class="faq-item__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              </span>
+            </summary>
+            <div class="faq-item__a">
+              Seluruh besaran simpanan, batas pinjaman, jasa, dan jangka waktu angsuran mengikuti ketentuan koperasi yang berlaku dan dapat ditanyakan langsung kepada pengurus saat konsultasi.
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. Hubungi Kami -->
+    <section class="land-section" id="kontak" aria-labelledby="kontak-title">
+      <div class="land-container">
+        <div class="land-section__head">
+          <span class="pill">Hubungi Kami</span>
+          <h2 class="land-section__title" id="kontak-title">Kunjungi kantor atau hubungi pengurus koperasi.</h2>
+          <p class="land-section__sub">
+            Informasi kontak di bawah ini disiapkan untuk memudahkan komunikasi anggota dan calon anggota.
+          </p>
+        </div>
+
+        <!-- TODO: ganti dengan data asli -->
+        <div class="contact-grid">
+          <article class="glass-panel contact-card">
+            <span class="contact-card__label">Alamat Kantor</span>
+            <div class="contact-card__value">Jl. Melati No. 12, Contoh Kota</div>
+            <p class="contact-card__note">Kantor pelayanan anggota KSP Amanah Digital.</p>
+          </article>
+
+          <article class="glass-panel contact-card">
+            <span class="contact-card__label">WhatsApp</span>
+            <div class="contact-card__value">0812-0000-0000</div>
+            <p class="contact-card__note">Layanan informasi keanggotaan dan pengajuan.</p>
+          </article>
+
+          <article class="glass-panel contact-card">
+            <span class="contact-card__label">Email</span>
+            <div class="contact-card__value"><a href="mailto:info@kspamanah.example">info@kspamanah.example</a></div>
+            <p class="contact-card__note">Korespondensi resmi dan bantuan akun.</p>
+          </article>
+
+          <article class="glass-panel contact-card">
+            <span class="contact-card__label">Jam Pelayanan</span>
+            <div class="contact-card__value">Senin–Jumat, 08.00–16.00 WIB</div>
+            <p class="contact-card__note">Sabtu, Minggu, dan hari libur nasional tutup.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="land-footer">
+    <div class="land-container">
+      <div class="land-footer__grid">
+        <div>
+          <div class="land-footer__brand">KSP Amanah Digital</div>
+          <p class="land-footer__desc">
+            Sistem informasi koperasi simpan pinjam untuk pencatatan simpanan, pengajuan pinjaman, dan layanan anggota secara digital.
+          </p>
+        </div>
+
+        <div>
+          <div class="land-footer__heading">Tautan Cepat</div>
+          <ul class="land-footer__list">
+            <li><a href="#beranda">Beranda</a></li>
+            <li><a href="#tentang">Tentang</a></li>
+            <li><a href="#layanan">Layanan</a></li>
+            <li><a href="#cara-bergabung">Cara Bergabung</a></li>
+            <li><a href="#faq">FAQ</a></li>
+            <li><a href="#kontak">Kontak</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <div class="land-footer__heading">Akses Akun</div>
+          <ul class="land-footer__list">
+            <li><a href="login.html">Masuk</a></li>
+            <li><a href="login.html#daftar">Daftar Anggota</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="land-footer__bottom">
+        <span>© 2024 KSP Amanah Digital. Hak cipta dilindungi.</span>
+        <span>Portal Koperasi Simpan Pinjam</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="landing.js"></script>
 </body>
 </html>

@@ -11,7 +11,7 @@
   var approvingUser = null;
 
   var ROLE_LABEL = { staff: 'Staff', ketua: 'Ketua', anggota: 'Anggota' };
-  var ROLE_BADGE = { staff: 'cyan', ketua: 'warning', anggota: 'muted' };
+  var ROLE_BADGE = { staff: 'info', ketua: 'warning', anggota: 'muted' };
   var STATUS_LABEL = { pending: 'Pending', active: 'Aktif', inactive: 'Nonaktif' };
   var STATUS_BADGE = { pending: 'warning', active: 'success', inactive: 'muted' };
 
@@ -129,7 +129,7 @@
       );
     }
     el.innerHTML =
-      card('Total Pengguna', total, 'Seluruh akun terdaftar', 'kpi-card__icon--cyan') +
+      card('Total Pengguna', total, 'Seluruh akun terdaftar', 'kpi-card__icon--info') +
       card('Pengguna Aktif', aktif, 'Bisa login ke sistem', 'kpi-card__icon--green') +
       card('Menunggu Persetujuan', pending, 'Pendaftaran baru', 'kpi-card__icon--gold') +
       card('Pengguna Nonaktif', nonaktif, 'Akses dibatasi', 'kpi-card__icon--red');

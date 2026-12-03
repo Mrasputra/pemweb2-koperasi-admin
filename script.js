@@ -75,13 +75,38 @@
       .toUpperCase();
   }
 
+  /* ——— CSS token reader ——— */
+  function cssVar(name, fallback) {
+    var val = getComputedStyle(document.documentElement).getPropertyValue(name);
+    return val ? val.trim() : fallback || '';
+  }
+
   /* ——— Toast ——— */
+  function toastIconSvg(kind) {
+    if (kind === 'error') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>';
+    }
+    if (kind === 'info') {
+      return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="9 12 11.5 14.5 16 9.5"/></svg>';
+  }
+
   function showToast(message, type) {
     const container = document.getElementById('toastContainer');
     if (!container) return;
+    const kind = type || 'success';
     const el = document.createElement('div');
-    el.className = 'toast toast--' + (type || 'success');
-    el.textContent = message;
+    el.className = 'toast toast--' + kind;
+    const icon = document.createElement('span');
+    icon.className = 'toast__icon';
+    icon.setAttribute('aria-hidden', 'true');
+    icon.innerHTML = toastIconSvg(kind);
+    const msg = document.createElement('span');
+    msg.className = 'toast__msg';
+    msg.textContent = message;
+    el.appendChild(icon);
+    el.appendChild(msg);
     container.appendChild(el);
     setTimeout(function () {
       el.remove();
@@ -351,7 +376,7 @@
   }
 
   function statusSelectClass(status) {
-    if (status === 'Lancar') return 'status-select--cyan';
+    if (status === 'Lancar') return 'status-select--info';
     if (status === 'Menunggak') return 'status-select--danger';
     if (status === 'Lunas') return 'status-select--success';
     return '';
@@ -364,7 +389,7 @@
       Menunggu: 'warning',
       Diajukan: 'warning',
       Disetujui: 'success',
-      Lancar: 'cyan',
+      Lancar: 'info',
       Menunggak: 'danger',
       Lunas: 'success',
       Ditolak: 'danger',
@@ -437,7 +462,7 @@
       var subSimpanan = hasFilter ? 'Pada rentang tanggal terpilih' : 'Akumulasi transaksi simpanan';
 
       kpiEl.innerHTML =
-        kpiCard('Total Anggota', anggota.length.toLocaleString('id-ID') + ' Orang', anggota.filter(function (a) { return a.status === 'Aktif'; }).length + ' aktif', 'up', 'cyan', 'users') +
+        kpiCard('Total Anggota', anggota.length.toLocaleString('id-ID') + ' Orang', anggota.filter(function (a) { return a.status === 'Aktif'; }).length + ' aktif', 'up', 'info', 'users') +
         kpiCard('Total Simpanan Kas', formatRupiah(totalSimpanan), subSimpanan, '', 'green', 'wallet') +
         kpiCard('Pinjaman Berjalan', formatRupiah(totalPinjaman), pinjamanAktif.length + ' pinjaman aktif', '', 'gold', 'loan') +
         kpiCard('Tunggakan (NPL)', formatRupiah(totalTunggak), 'Rasio ' + rasio + '%', 'down', 'red', 'alert', true);
@@ -517,7 +542,7 @@
           (ag?.nama || '—') +
           '</div></div></div></td><td>Simpanan ' +
           s.jenis +
-          '</td><td style="color:var(--success)">' +
+          '</td><td style="color:var(--success-ink);font-weight:600">' +
           formatRupiah(s.jumlah) +
           '</td><td>' +
           formatDateId(s.tanggal) +
@@ -591,24 +616,24 @@
             {
               label: 'Pokok',
               data: pokok,
-              borderColor: '#93c5fd',
-              backgroundColor: 'rgba(147, 197, 253, 0.1)',
+              borderColor: cssVar('--ink', '#323232'),
+              backgroundColor: cssVar('--chart-line-pokok-fill', 'rgba(50, 50, 50, 0.10)'),
               fill: true,
               tension: 0.35,
             },
             {
               label: 'Wajib',
               data: wajib,
-              borderColor: '#00d4ff',
-              backgroundColor: 'rgba(0, 212, 255, 0.12)',
+              borderColor: cssVar('--terracotta', '#B5654A'),
+              backgroundColor: cssVar('--chart-line-wajib-fill', 'rgba(181, 101, 74, 0.14)'),
               fill: true,
               tension: 0.35,
             },
             {
               label: 'Sukarela',
               data: sukarela,
-              borderColor: '#60a5fa',
-              backgroundColor: 'rgba(96, 165, 250, 0.08)',
+              borderColor: cssVar('--info', '#4F6B80'),
+              backgroundColor: cssVar('--chart-line-sukarela-fill', 'rgba(79, 107, 128, 0.12)'),
               fill: true,
               tension: 0.35,
             },
@@ -628,6 +653,10 @@
       return p.status === 'Lunas';
     }).length;
 
+    var colorLancar = cssVar('--info', '#4F6B80');
+    var colorMenunggak = cssVar('--terracotta', '#B5654A');
+    var colorLunas = cssVar('--sage', '#6F8F7A');
+
     var donutCanvas = document.getElementById('chartPinjaman');
     if (donutCanvas && typeof Chart !== 'undefined') {
       var existingDonut = typeof Chart.getChart === 'function' ? Chart.getChart(donutCanvas) : null;
@@ -639,8 +668,9 @@
           datasets: [
             {
               data: [lancar, menunggak, lunas],
-              backgroundColor: ['#22d3ee', '#ef4444', '#4ade80'],
-              borderWidth: 0,
+              backgroundColor: [colorLancar, colorMenunggak, colorLunas],
+              borderColor: cssVar('--glass-bg-strong', 'rgba(255, 255, 255, 0.68)'),
+              borderWidth: 2,
             },
           ],
         },
@@ -651,9 +681,9 @@
     var legend = document.getElementById('donutLegend');
     if (legend) {
       legend.innerHTML = [
-        { label: 'Kolektibilitas Lancar', color: '#22d3ee', val: lancar },
-        { label: 'Menunggak (Kol 2–4)', color: '#ef4444', val: menunggak },
-        { label: 'Lunas', color: '#4ade80', val: lunas },
+        { label: 'Kolektibilitas Lancar', color: 'var(--info)', val: lancar },
+        { label: 'Menunggak (Kol 2–4)', color: 'var(--terracotta)', val: menunggak },
+        { label: 'Lunas', color: 'var(--sage)', val: lunas },
       ]
         .map(function (item) {
           return (
@@ -670,31 +700,48 @@
     }
   }
 
+  function chartTooltipOptions() {
+    return {
+      backgroundColor: cssVar('--chart-tooltip-bg', 'rgba(255, 255, 255, 0.88)'),
+      titleColor: cssVar('--ink', '#323232'),
+      bodyColor: cssVar('--ink-muted', '#5B524B'),
+      borderColor: cssVar('--chart-tooltip-border', 'rgba(50, 50, 50, 0.14)'),
+      borderWidth: 1,
+      padding: 10,
+      cornerRadius: 12,
+      displayColors: true,
+    };
+  }
+
   function chartLineOptions() {
+    var tickColor = cssVar('--ink-muted', '#5B524B');
+    var gridColor = cssVar('--chart-grid', 'rgba(50, 50, 50, 0.10)');
+    var legendColor = cssVar('--ink', '#323232');
     return {
       responsive: true,
       maintainAspectRatio: false,
       scales: {
         x: {
-          ticks: { color: '#cbd5e1' },
-          grid: { color: 'rgba(255,255,255,0.08)' },
+          ticks: { color: tickColor },
+          grid: { color: gridColor },
         },
         y: {
           ticks: {
-            color: '#cbd5e1',
+            color: tickColor,
             callback: function (v) {
               if (Math.abs(v) >= 1e6) return (v / 1e6).toFixed(1).replace(/\.0$/, '') + ' jt';
               if (Math.abs(v) >= 1e3) return (v / 1e3).toFixed(0) + ' rb';
               return v;
             },
           },
-          grid: { color: 'rgba(255,255,255,0.08)' },
+          grid: { color: gridColor },
         },
       },
       plugins: {
         legend: {
-          labels: { color: '#e2e8f0' },
+          labels: { color: legendColor },
         },
+        tooltip: chartTooltipOptions(),
       },
     };
   }
@@ -706,6 +753,7 @@
       cutout: '68%',
       plugins: {
         legend: { display: false },
+        tooltip: chartTooltipOptions(),
       },
     };
   }
@@ -784,7 +832,7 @@
     var non = all.length - aktif;
     var pct = all.length ? ((aktif / all.length) * 100).toFixed(2) : '0';
     el.innerHTML =
-      kpiCard('Total Anggota Terdaftar', all.length.toLocaleString('id-ID') + ' Orang', '+18 anggota bulan ini', 'up', 'cyan', '') +
+      kpiCard('Total Anggota Terdaftar', all.length.toLocaleString('id-ID') + ' Orang', '+18 anggota bulan ini', 'up', 'info', '') +
       kpiCard('Anggota Aktif', aktif.toLocaleString('id-ID') + ' Orang', pct + '% dari total', '', 'green', '') +
       kpiCard('Anggota Nonaktif', non.toLocaleString('id-ID') + ' Orang', 'Belum menyetor > 6 bulan', '', 'red', '', false);
   }
@@ -1021,7 +1069,7 @@
           (ag?.no_anggota || '') +
           ')</span></td><td>' +
           s.jenis +
-          '</td><td style="color:var(--success)">' +
+          '</td><td style="color:var(--success-ink);font-weight:600">' +
           formatRupiah(s.jumlah) +
           '</td><td>' +
           formatDateId(s.tanggal) +
@@ -1405,7 +1453,7 @@
         'wallet'
       ) +
       kpiCard('Pinjaman aktif', String(aktif.length), 'Sisa angsuran ' + formatRupiah(sisaAktif), '', 'gold', 'loan') +
-      kpiCard('Pengajuan menunggu', String(pendingSim + pendingPin), pendingSim + ' simpanan · ' + pendingPin + ' pinjaman', '', 'cyan', 'alert');
+      kpiCard('Pengajuan menunggu', String(pendingSim + pendingPin), pendingSim + ' simpanan · ' + pendingPin + ' pinjaman', '', 'info', 'alert');
 
     var sb = document.getElementById('anggotaPortalSimpanan');
     if (sb) {

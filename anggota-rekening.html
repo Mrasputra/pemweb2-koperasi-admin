@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Rekening Saya — KSP Amanah Digital</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="anggota-rekening">
+  <div class="app">
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar__brand">
+        <div class="sidebar__logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
+        <div><div class="sidebar__title">KSP Amanah Digital</div><div class="sidebar__subtitle">Portal Anggota</div></div>
+      </div>
+      <nav class="nav">
+        <a href="anggota-dashboard.html" class="nav__link" data-nav="anggota-dashboard">Akun Saya</a>
+        <a href="anggota-rekening.html" class="nav__link is-active" data-nav="anggota-rekening">Rekening Saya</a>
+        <a href="anggota-profil.html" class="nav__link" data-nav="anggota-profil">Profil Saya</a>
+      </nav>
+      <div class="sidebar__footer">
+        <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
+        <a href="index.html" class="sidebar__footer-link sidebar__footer-link--danger js-logout">Keluar</a>
+      </div>
+    </aside>
+    <div class="main-wrap">
+      <header class="header">
+        <button type="button" class="header__menu-btn no-print" id="menuToggle" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+        <nav class="breadcrumb"><a href="anggota-dashboard.html">Portal Anggota</a><span class="breadcrumb__sep">›</span><span class="breadcrumb__current">Rekening Saya</span></nav>
+        <div class="header__actions no-print">
+          <div class="user-chip"><div class="user-chip__avatar">—</div><div class="user-chip__text"><div class="user-chip__name">—</div><div class="user-chip__role">Anggota</div></div></div>
+        </div>
+      </header>
+      <main class="content">
+        <div class="page-head no-print">
+          <div>
+            <h1 class="page-head__title">Rekening Saya</h1>
+            <div class="page-head__meta" id="rekMeta">Ringkasan simpanan, mutasi, dan pembayaran angsuran Anda.</div>
+          </div>
+          <div class="page-head__actions">
+            <button type="button" class="btn btn--primary" id="btnCetakRekening" disabled>Cetak Rekening Koran</button>
+          </div>
+        </div>
+
+        <p class="page-head__meta" id="rekLoading">Memuat rekening...</p>
+        <section class="glass-panel profile-card" id="rekUnlinked" hidden>
+          <p class="page-head__meta">Data keanggotaan Anda belum dihubungkan. Hubungi pengurus.</p>
+        </section>
+
+        <div id="rekContent" hidden>
+          <div class="rekening-print-head print-only" id="rekPrintHead"></div>
+
+          <section class="glass-panel filter-bar ketua-filter no-print">
+            <div class="ketua-filter__row">
+              <div class="form-group">
+                <label class="form-label" for="rekDari">Dari tanggal</label>
+                <input class="form-input" type="date" id="rekDari">
+              </div>
+              <div class="form-group">
+                <label class="form-label" for="rekSampai">Sampai tanggal</label>
+                <input class="form-input" type="date" id="rekSampai">
+              </div>
+              <button type="button" class="btn btn--primary" id="rekTerapkan">Terapkan</button>
+            </div>
+            <p class="laporan-export__error" id="rekFilterError" role="alert"></p>
+          </section>
+
+          <div class="kpi-grid" id="rekRingkasanKpi"></div>
+
+          <section class="glass-panel table-panel" style="margin-bottom: 1rem;">
+            <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;">
+              <div>
+                <h2 class="chart-panel__title">Mutasi Simpanan</h2>
+                <p class="chart-panel__desc" id="rekPeriodeLabel">—</p>
+              </div>
+            </div>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tanggal</th>
+                    <th>Jenis / Keterangan</th>
+                    <th>Jumlah</th>
+                    <th>Saldo Berjalan</th>
+                  </tr>
+                </thead>
+                <tbody id="rekMutasiSimpananBody"></tbody>
+              </table>
+            </div>
+          </section>
+
+          <section class="glass-panel table-panel">
+            <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;">
+              <div>
+                <h2 class="chart-panel__title">Pembayaran Angsuran</h2>
+              </div>
+            </div>
+            <p class="rekening-note">Menampilkan total terbayar per angsuran dan tanggal pembayaran terakhir.</p>
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Tgl. Bayar</th>
+                    <th>Pinjaman</th>
+                    <th>Angsuran</th>
+                    <th>Jumlah Dibayar</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody id="rekPembayaranBody"></tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </main>
+      <footer class="page-footer"><span>© 2024 KSP Amanah Digital</span></footer>
+    </div>
+  </div>
+  <div class="toast-container" id="toastContainer"></div>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+  <script src="supabase-config.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+  <script src="anggota-rekening.js"></script>
+</body>
+</html>

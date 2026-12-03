@@ -5,7 +5,7 @@
 (function () {
   'use strict';
 
-  var cache = { anggota: [], simpanan: [], pinjaman: [] };
+  var cache = { anggota: [], simpanan: [], pinjaman: [], angsuran: [], ringkasanJatuhTempo: null };
 
   function db() {
     return window.kspClient;
@@ -60,9 +60,72 @@
     return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
   }
 
+  function parseYMD(dateStr) {
+    var s = String(dateStr || '').slice(0, 10);
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  }
+
+  function formatYMD(date) {
+    var d = date instanceof Date ? date : new Date();
+    return (
+      d.getFullYear() +
+      '-' +
+      String(d.getMonth() + 1).padStart(2, '0') +
+      '-' +
+      String(d.getDate()).padStart(2, '0')
+    );
+  }
+
+  function todayWIB() {
+    var s = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    var parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).formatToParts(new Date());
+    var map = {};
+    parts.forEach(function (p) {
+      map[p.type] = p.value;
+    });
+    return map.year + '-' + map.month + '-' + map.day;
+  }
+
+  function addDays(dateStr, n) {
+    var d = parseYMD(dateStr);
+    if (!d) return '';
+    d.setDate(d.getDate() + Number(n || 0));
+    return formatYMD(d);
+  }
+
+  function selisihHari(dateStr) {
+    var target = parseYMD(dateStr);
+    var today = parseYMD(todayWIB());
+    if (!target || !today) return 0;
+    return Math.round((target.getTime() - today.getTime()) / 86400000);
+  }
+
+  function labelJatuhTempo(dateStr) {
+    var diff = selisihHari(dateStr);
+    if (diff === 0) return 'Hari ini';
+    if (diff < 0) return 'Telat ' + Math.abs(diff) + ' hari';
+    return diff + ' hari lagi';
+  }
+
+  function dueLabelHtml(dateStr) {
+    var diff = selisihHari(dateStr);
+    var cls = diff < 0 ? 'due-label--overdue' : diff === 0 ? 'due-label--today' : diff <= 7 ? 'due-label--soon' : 'due-label--ok';
+    return '<span class="due-label ' + cls + '">' + escapeHtml(labelJatuhTempo(dateStr)) + '</span>';
+  }
+
   function formatDateId(iso) {
     if (!iso) return '—';
-    const d = new Date(iso.includes('T') ? iso : iso + 'T00:00:00');
+    var ymd = parseYMD(iso);
+    var d = ymd && String(iso).length <= 10 ? ymd : new Date(String(iso).includes('T') ? iso : iso + 'T00:00:00');
+    if (isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
   }
 
@@ -206,12 +269,13 @@
   function highlightNav() {
     const page = document.body.dataset.page;
     if (!page) return;
+    const navKey = page === 'pinjaman-detail' ? 'pinjaman' : page;
 
     document.querySelectorAll('.nav__link, .nav__sublink').forEach(function (el) {
       el.classList.remove('is-active');
     });
 
-    const active = document.querySelector('[data-nav="' + page + '"]');
+    const active = document.querySelector('[data-nav="' + navKey + '"]');
     if (active) {
       active.classList.add('is-active');
       const group = active.closest('.nav__group');
@@ -297,12 +361,11 @@
   }
 
   function todayISO() {
-    return formatLocalDate(new Date());
+    return todayWIB();
   }
 
   function firstOfMonthISO() {
-    var d = new Date();
-    return formatLocalDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    return todayWIB().slice(0, 7) + '-01';
   }
 
   function inDateRange(iso, from, to) {
@@ -375,11 +438,242 @@
     el.setAttribute('aria-hidden', 'true');
   }
 
-  function statusSelectClass(status) {
-    if (status === 'Lancar') return 'status-select--info';
-    if (status === 'Menunggak') return 'status-select--danger';
-    if (status === 'Lunas') return 'status-select--success';
-    return '';
+  function badgeStatusBayar(status) {
+    var map = {
+      Lunas: 'success',
+      'Dibayar Sebagian': 'info',
+      'Belum Bayar': 'muted',
+      Terlambat: 'danger',
+    };
+    var cls = map[status] || 'muted';
+    return '<span class="badge badge--' + cls + '"><span class="badge__dot"></span>' + escapeHtml(status || '—') + '</span>';
+  }
+
+  async function refreshStatusPinjamanQuiet() {
+    try {
+      var client = db();
+      if (!client) return 0;
+      var res = await client.rpc('refresh_status_pinjaman');
+      if (res && res.error) {
+        console.warn('refresh_status_pinjaman gagal:', res.error);
+        return 0;
+      }
+      return Number((res && res.data) || 0);
+    } catch (err) {
+      console.warn('refresh_status_pinjaman gagal:', err);
+      return 0;
+    }
+  }
+
+  async function fetchRingkasanJatuhTempo() {
+    var client = db();
+    if (!client) throw new Error('Klien Supabase belum siap.');
+    var res = await client.rpc('ringkasan_jatuh_tempo');
+    if (res.error) throw res.error;
+    var row = Array.isArray(res.data) ? res.data[0] : res.data;
+    return (
+      row || {
+        jatuh_tempo_hari_ini: 0,
+        jatuh_tempo_7_hari: 0,
+        terlambat: 0,
+        anggota_terlambat: 0,
+        total_tunggakan: 0,
+      }
+    );
+  }
+
+  async function fetchAngsuran(opts) {
+    var client = db();
+    if (!client) throw new Error('Klien Supabase belum siap.');
+    var o = opts || {};
+    var query = client.from('v_angsuran').select('*');
+    if (o.idPinjaman != null) query = query.eq('id_pinjaman', Number(o.idPinjaman));
+    if (o.idAnggota != null) query = query.eq('id_anggota', Number(o.idAnggota));
+    if (o.unpaidOnly) query = query.gt('sisa_tagihan', 0);
+    if (o.orderBy === 'jatuh_tempo') {
+      query = query.order('jatuh_tempo', { ascending: true }).order('no_angsuran', { ascending: true });
+    } else {
+      query = query.order('no_angsuran', { ascending: true });
+    }
+    var res = await query;
+    if (res.error) throw res.error;
+    return res.data || [];
+  }
+
+  function renderProgressCell(lunas, total) {
+    if (!total) return '—';
+    var pct = Math.round((lunas / total) * 100);
+    return (
+      '<div class="progress-cell">' +
+      '<span class="progress-cell__text">' +
+      lunas +
+      '/' +
+      total +
+      ' lunas</span>' +
+      '<div class="progress-bar" aria-hidden="true"><div class="progress-bar__fill" style="width:' +
+      pct +
+      '%"></div></div></div>'
+    );
+  }
+
+  function groupAngsuranByPinjaman(rows) {
+    var map = {};
+    (rows || []).forEach(function (r) {
+      var pid = Number(r.id_pinjaman);
+      if (!map[pid]) map[pid] = { total: 0, lunas: 0, rows: [] };
+      map[pid].total += 1;
+      if (r.status_bayar === 'Lunas') map[pid].lunas += 1;
+      map[pid].rows.push(r);
+    });
+    return map;
+  }
+
+  var activePayRow = null;
+  var activePaySuccess = null;
+
+  function ensureCatatPembayaranModal() {
+    var existing = document.getElementById('modalCatatPembayaran');
+    if (existing) return existing;
+    var wrap = document.createElement('div');
+    wrap.className = 'modal-backdrop';
+    wrap.id = 'modalCatatPembayaran';
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-labelledby', 'modalCatatPembayaranTitle');
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.innerHTML =
+      '<div class="glass-panel modal modal--form">' +
+      '<h2 class="modal__title" id="modalCatatPembayaranTitle">Catat Pembayaran</h2>' +
+      '<p class="modal__text" id="bayarInfoText">—</p>' +
+      '<form id="formCatatPembayaran" novalidate>' +
+      '<div class="form-group">' +
+      '<label class="form-label" for="bayar_jumlah">Jumlah Pembayaran <span>*</span></label>' +
+      '<input class="form-input" type="text" inputmode="numeric" id="bayar_jumlah" required>' +
+      '<span class="form-hint" id="bayarJumlahHint"></span>' +
+      '<span class="form-error" data-error="bayar_jumlah"></span>' +
+      '</div>' +
+      '<div class="form-group">' +
+      '<label class="form-label" for="bayar_tanggal">Tanggal Bayar <span>*</span></label>' +
+      '<input class="form-input" type="date" id="bayar_tanggal" required>' +
+      '<span class="form-error" data-error="bayar_tanggal"></span>' +
+      '</div>' +
+      '<p class="login-error" id="bayarServerError" hidden></p>' +
+      '<div class="modal__actions" style="margin-top: 0.75rem;">' +
+      '<button type="button" class="btn btn--ghost btn--sm" id="bayarCancelBtn">Batal</button>' +
+      '<button type="submit" class="btn btn--primary btn--sm" id="bayarSubmitBtn">Simpan Pembayaran</button>' +
+      '</div></form></div>';
+    document.body.appendChild(wrap);
+
+    bindRupiahInput(document.getElementById('bayar_jumlah'));
+    document.getElementById('bayarCancelBtn')?.addEventListener('click', function () {
+      closeFormModal('modalCatatPembayaran');
+    });
+    wrap.addEventListener('click', function (e) {
+      if (e.target.id === 'modalCatatPembayaran') closeFormModal('modalCatatPembayaran');
+    });
+
+    document.getElementById('formCatatPembayaran')?.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (!activePayRow) return;
+      var jumlah = parseNominal(document.getElementById('bayar_jumlah').value);
+      var tanggal = document.getElementById('bayar_tanggal').value;
+      var maxBayar = Number(activePayRow.sisa_tagihan || 0);
+      var today = todayWIB();
+      var serverErr = document.getElementById('bayarServerError');
+      if (serverErr) {
+        serverErr.hidden = true;
+        serverErr.textContent = '';
+      }
+      setFieldError('bayar_jumlah', '');
+      setFieldError('bayar_tanggal', '');
+
+      var valid = true;
+      if (jumlah < 1) {
+        setFieldError('bayar_jumlah', 'Jumlah pembayaran minimal Rp 1.');
+        valid = false;
+      } else if (jumlah > maxBayar) {
+        setFieldError('bayar_jumlah', 'Jumlah melebihi sisa tagihan (' + formatRupiah(maxBayar) + ').');
+        valid = false;
+      }
+      if (!tanggal) {
+        setFieldError('bayar_tanggal', 'Tanggal bayar wajib diisi.');
+        valid = false;
+      } else if (tanggal > today) {
+        setFieldError('bayar_tanggal', 'Tanggal bayar tidak boleh melebihi hari ini.');
+        valid = false;
+      }
+      if (!valid) return;
+
+      var submitBtn = document.getElementById('bayarSubmitBtn');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('is-loading');
+      }
+      try {
+        var res = await db().rpc('catat_pembayaran', {
+          p_id_angsuran: Number(activePayRow.id),
+          p_jumlah: jumlah,
+          p_tanggal: tanggal || null,
+        });
+        if (res.error) throw res.error;
+        closeFormModal('modalCatatPembayaran');
+        showToast('Pembayaran angsuran berhasil dicatat.', 'success');
+        if (typeof activePaySuccess === 'function') {
+          await activePaySuccess();
+        }
+      } catch (err) {
+        var msg = supabaseError(err) || 'Gagal mencatat pembayaran.';
+        if (serverErr) {
+          serverErr.hidden = false;
+          serverErr.textContent = msg;
+        }
+        showToast(msg, 'error');
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('is-loading');
+        }
+      }
+    });
+
+    return wrap;
+  }
+
+  function openCatatPembayaranModal(row, onSuccess) {
+    if (!row) return;
+    ensureCatatPembayaranModal();
+    activePayRow = row;
+    activePaySuccess = onSuccess || null;
+    var sisa = Number(row.sisa_tagihan || 0);
+    var today = todayWIB();
+    var infoEl = document.getElementById('bayarInfoText');
+    var jumlahEl = document.getElementById('bayar_jumlah');
+    var hintEl = document.getElementById('bayarJumlahHint');
+    var tglEl = document.getElementById('bayar_tanggal');
+    var serverErr = document.getElementById('bayarServerError');
+
+    if (infoEl) {
+      infoEl.textContent =
+        (row.nama_anggota || 'Anggota') +
+        (row.no_anggota ? ' (' + row.no_anggota + ')' : '') +
+        ' · Angsuran ke-' +
+        row.no_angsuran +
+        ' · Sisa tagihan: ' +
+        formatRupiah(sisa);
+    }
+    if (jumlahEl) jumlahEl.value = sisa > 0 ? sisa.toLocaleString('id-ID') : '';
+    if (hintEl) hintEl.textContent = 'Maksimal ' + formatRupiah(sisa);
+    if (tglEl) {
+      tglEl.value = today;
+      tglEl.max = today;
+    }
+    if (serverErr) {
+      serverErr.hidden = true;
+      serverErr.textContent = '';
+    }
+    setFieldError('bayar_jumlah', '');
+    setFieldError('bayar_tanggal', '');
+    openFormModal('modalCatatPembayaran');
   }
 
   function statusBadge(status) {
@@ -410,7 +704,97 @@
   }
 
   /* ——— Dashboard ——— */
-  function initDashboard() {
+  function renderKetuaJatuhTempoSection(ringkasan, angsuranRows) {
+    var kpiJt = document.getElementById('ketuaJatuhTempoKpi');
+    if (kpiJt && ringkasan) {
+      var hariIni = Number(ringkasan.jatuh_tempo_hari_ini || 0);
+      var tujuhHari = Number(ringkasan.jatuh_tempo_7_hari || 0);
+      var terlambat = Number(ringkasan.terlambat || 0);
+      var anggotaTelat = Number(ringkasan.anggota_terlambat || 0);
+      var totalTunggak = Number(ringkasan.total_tunggakan || 0);
+      kpiJt.innerHTML =
+        kpiCard('Jatuh Tempo Hari Ini', hariIni + ' Angsuran', 'Tagihan jatuh tempo hari ini', '', 'gold', 'alert') +
+        kpiCard('7 Hari ke Depan', tujuhHari + ' Angsuran', 'Mendekati jatuh tempo', '', 'info', 'loan') +
+        kpiCard('Terlambat', terlambat + ' Angsuran', anggotaTelat + ' anggota', 'down', 'red', 'alert') +
+        kpiCard('Total Tunggakan', formatRupiah(totalTunggak), 'Akumulasi angsuran terlambat', 'down', 'red', 'alert', true);
+    }
+    var terlambatBody = document.getElementById('ketuaTerlambatBody');
+    if (terlambatBody) {
+      var today = todayWIB();
+      var overdue = (angsuranRows || [])
+        .filter(function (r) {
+          return Number(r.sisa_tagihan || 0) > 0 && String(r.jatuh_tempo || '').slice(0, 10) < today;
+        })
+        .sort(function (a, b) {
+          return String(a.jatuh_tempo || '').localeCompare(String(b.jatuh_tempo || '')) || Number(a.no_angsuran || 0) - Number(b.no_angsuran || 0);
+        });
+      terlambatBody.innerHTML = overdue.length
+        ? overdue
+            .map(function (r) {
+              return (
+                '<tr><td><div class="cell-user__name">' +
+                escapeHtml(r.nama_anggota || '—') +
+                '</div><div class="cell-user__sub">' +
+                escapeHtml(r.no_anggota || '—') +
+                '</div></td><td>PJ-' +
+                String(r.id_pinjaman).padStart(4, '0') +
+                '</td><td>Ke-' +
+                r.no_angsuran +
+                ' / ' +
+                r.tenor +
+                '</td><td><div>' +
+                formatDateId(r.jatuh_tempo) +
+                '</div>' +
+                dueLabelHtml(r.jatuh_tempo) +
+                '</td><td>' +
+                formatRupiah(r.jumlah_tagihan) +
+                '</td><td>' +
+                formatRupiah(r.jumlah_dibayar) +
+                '</td><td>' +
+                formatRupiah(r.sisa_tagihan) +
+                '</td><td>' +
+                badgeStatusBayar(r.status_bayar) +
+                '</td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="8">Tidak ada angsuran terlambat.</td></tr>';
+    }
+  }
+
+  function renderStaffJatuhTempoStrip(ringkasan) {
+    var el = document.getElementById('dashboardJatuhTempo');
+    if (!el || !ringkasan) return;
+    var hariIni = Number(ringkasan.jatuh_tempo_hari_ini || 0);
+    var terlambat = Number(ringkasan.terlambat || 0);
+    var anggotaTelat = Number(ringkasan.anggota_terlambat || 0);
+    var tunggakan = Number(ringkasan.total_tunggakan || 0);
+    el.innerHTML =
+      '<a href="jatuh-tempo.html?tab=hari-ini" class="glass-panel kpi-card kpi-card--link">' +
+      '<div class="kpi-card__label">Jatuh Tempo Hari Ini</div>' +
+      '<div class="kpi-card__value">' +
+      hariIni +
+      ' Angsuran</div>' +
+      '<div class="kpi-card__sub">Lihat jadwal jatuh tempo →</div>' +
+      '<div class="kpi-card__icon kpi-card__icon--gold">' +
+      kpiSvg('alert') +
+      '</div></a>' +
+      '<a href="jatuh-tempo.html?tab=terlambat" class="glass-panel kpi-card kpi-card--link">' +
+      '<div class="kpi-card__label">Terlambat Bayar</div>' +
+      '<div class="kpi-card__value kpi-card__value--danger">' +
+      terlambat +
+      ' Angsuran</div>' +
+      '<div class="kpi-card__trend kpi-card__trend--down">' +
+      anggotaTelat +
+      ' anggota · Tunggakan ' +
+      formatRupiah(tunggakan) +
+      ' →</div>' +
+      '<div class="kpi-card__icon kpi-card__icon--red">' +
+      kpiSvg('alert') +
+      '</div></a>';
+  }
+
+  async function initDashboard() {
     var kpiEl = document.getElementById('dashboardKpi');
     if (!kpiEl) return;
 
@@ -419,6 +803,26 @@
     var applyBtn = document.getElementById('ketuaFilterTerapkan');
     var errEl = document.getElementById('ketuaFilterError');
     var hasFilter = Boolean(fromEl && toEl);
+    var isKetua = Boolean(document.getElementById('ketuaJatuhTempoKpi') || document.getElementById('ketuaTerlambatBody'));
+    var isStaffDash = Boolean(document.getElementById('dashboardJatuhTempo'));
+
+    var ringkasan = null;
+    var angsuranRows = [];
+    if (isStaffDash || isKetua) {
+      try {
+        var tasks = [fetchRingkasanJatuhTempo()];
+        if (isKetua) tasks.push(fetchAngsuran({ unpaidOnly: true, orderBy: 'jatuh_tempo' }));
+        var loaded = await Promise.all(tasks);
+        ringkasan = loaded[0];
+        cache.ringkasanJatuhTempo = ringkasan;
+        if (isKetua) {
+          angsuranRows = loaded[1] || [];
+          cache.angsuran = angsuranRows;
+        }
+      } catch (err) {
+        showToast(supabaseError(err) || 'Gagal memuat ringkasan jatuh tempo.', 'error');
+      }
+    }
 
     function render() {
       var from = hasFilter ? fromEl.value : '';
@@ -452,12 +856,30 @@
       var totalPinjaman = pinjamanAktif.reduce(function (s, p) {
         return s + Number(p.sisa_angsuran || 0);
       }, 0);
-      var tunggak = pinjaman.filter(function (p) {
-        return p.status === 'Menunggak';
-      });
-      var totalTunggak = tunggak.reduce(function (s, p) {
-        return s + Number(p.sisa_angsuran || 0);
-      }, 0);
+      var totalTunggak = 0;
+      if (!hasFilter && ringkasan) {
+        totalTunggak = Number(ringkasan.total_tunggakan || 0);
+      } else if (isKetua && angsuranRows.length) {
+        var loanIds = {};
+        pinjaman.forEach(function (p) {
+          loanIds[p.id] = true;
+        });
+        totalTunggak = angsuranRows
+          .filter(function (r) {
+            return loanIds[r.id_pinjaman] && r.status_bayar === 'Terlambat';
+          })
+          .reduce(function (s, r) {
+            return s + Number(r.sisa_tagihan || 0);
+          }, 0);
+      } else {
+        totalTunggak = pinjaman
+          .filter(function (p) {
+            return p.status === 'Menunggak';
+          })
+          .reduce(function (s, p) {
+            return s + Number(p.sisa_angsuran || 0);
+          }, 0);
+      }
       var rasio = totalPinjaman ? ((totalTunggak / totalPinjaman) * 100).toFixed(1) : '0';
       var subSimpanan = hasFilter ? 'Pada rentang tanggal terpilih' : 'Akumulasi transaksi simpanan';
 
@@ -467,6 +889,8 @@
         kpiCard('Pinjaman Berjalan', formatRupiah(totalPinjaman), pinjamanAktif.length + ' pinjaman aktif', '', 'gold', 'loan') +
         kpiCard('Tunggakan (NPL)', formatRupiah(totalTunggak), 'Rasio ' + rasio + '%', 'down', 'red', 'alert', true);
 
+      if (isStaffDash) renderStaffJatuhTempoStrip(ringkasan);
+      if (isKetua) renderKetuaJatuhTempoSection(ringkasan, angsuranRows);
       renderRecentTransactions(anggota, simpanan, pinjaman);
       renderCharts(simpanan, pinjaman, from, to);
     }
@@ -1167,12 +1591,13 @@
     var tbody = document.getElementById('pinjamanTableBody');
     if (!tbody) return;
     var anggota = getData('anggota');
+    var byLoan = groupAngsuranByPinjaman(cache.angsuran);
     var filter = (document.getElementById('pinjamanStatusFilter') || {}).value || '';
     var rows = getData('pinjaman').filter(function (p) {
       return !filter || p.status === filter;
     });
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7">Belum ada transaksi pinjaman.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9">Belum ada transaksi pinjaman.</td></tr>';
       return;
     }
     tbody.innerHTML = rows
@@ -1180,24 +1605,17 @@
         var ag = anggota.find(function (a) {
           return a.id === p.id_anggota;
         });
-        var statusHtml = isPinjamanApproved(p)
-          ? '<select class="status-select ' +
-            statusSelectClass(p.status) +
-            '" data-pinjaman-id="' +
-            p.id +
-            '" aria-label="Ubah status pinjaman">' +
-            ['Lancar', 'Menunggak', 'Lunas']
-              .map(function (st) {
-                return '<option value="' + st + '"' + (st === p.status ? ' selected' : '') + '>' + st + '</option>';
-              })
-              .join('') +
-            '</select>'
-          : statusCell(p.status);
+        var hasSchedule = isPinjamanApproved(p);
+        var info = byLoan[Number(p.id)];
+        var progresHtml = hasSchedule && info ? renderProgressCell(info.lunas, info.total) : '—';
+        var aksiHtml = hasSchedule
+          ? '<a class="btn btn--outline btn--sm" href="pinjaman-detail.html?id=' + p.id + '">Angsuran</a>'
+          : '—';
         return (
           '<tr><td>PJ-' +
           String(p.id).padStart(4, '0') +
           '</td><td>' +
-          (ag?.nama || '—') +
+          escapeHtml(ag?.nama || '—') +
           '</td><td>' +
           formatRupiah(p.jumlah_pinjam) +
           '</td><td>' +
@@ -1207,14 +1625,27 @@
           '</td><td>' +
           formatRupiah(p.sisa_angsuran) +
           '</td><td>' +
-          statusHtml +
+          progresHtml +
+          '</td><td>' +
+          statusCell(p.status) +
+          '</td><td class="no-print">' +
+          aksiHtml +
           '</td></tr>'
         );
       })
       .join('');
   }
 
-  function initPinjamanPage() {
+  async function loadAllAngsuran() {
+    try {
+      cache.angsuran = await fetchAngsuran();
+    } catch (err) {
+      showToast(supabaseError(err) || 'Gagal memuat data angsuran.', 'error');
+      cache.angsuran = [];
+    }
+  }
+
+  async function initPinjamanPage() {
     var tbody = document.getElementById('pinjamanTableBody');
     if (!tbody) return;
 
@@ -1250,6 +1681,7 @@
       if (warn) warn.hidden = tunggak.length === 0;
     }
 
+    await loadAllAngsuran();
     renderPinjamanTable();
     fillAktifAnggotaSelect(document.getElementById('pinjaman_id_anggota'));
     bindRupiahInput(document.getElementById('pinjaman_jumlah'));
@@ -1322,43 +1754,329 @@
           status: 'Lancar',
         });
         if (result.error) throw result.error;
-        await loadAll();
+        await Promise.all([loadAll(), loadAllAngsuran()]);
         updateNavPengajuanCount();
         closeFormModal('formModalPinjaman');
         renderPinjamanTable();
-        showToast('Pinjaman berhasil dicatat.', 'success');
+        showToast('Pinjaman berhasil dicatat. Jadwal angsuran dibuat otomatis.', 'success');
       } catch (err) {
         showToast(supabaseError(err) || 'Gagal mengajukan pinjaman.', 'error');
       } finally {
         showLoading(false);
       }
     });
+  }
 
-    tbody.addEventListener('change', async function (e) {
-      var select = e.target.closest('[data-pinjaman-id]');
-      if (!select) return;
-      var id = Number(select.getAttribute('data-pinjaman-id'));
-      var status = select.value;
-      var patch = { status: status };
-      if (status === 'Lunas') patch.sisa_angsuran = 0;
+  /* ——— Pinjaman Detail (Staff) ——— */
+  async function initPinjamanDetailPage() {
+    var tbody = document.getElementById('pinjamanDetailBody');
+    if (!tbody) return;
+    var headerEl = document.getElementById('pinjamanDetailHeader');
+    var tableWrap = document.getElementById('pinjamanDetailTablePanel');
+    var emptyEl = document.getElementById('pinjamanDetailEmpty');
+
+    var params = new URLSearchParams(window.location.search);
+    var loanId = Number(params.get('id'));
+    var currentRows = [];
+
+    async function loadAndRender() {
+      if (!loanId || loanId <= 0) {
+        if (headerEl) headerEl.hidden = true;
+        if (tableWrap) tableWrap.hidden = true;
+        if (emptyEl) {
+          emptyEl.hidden = false;
+          emptyEl.innerHTML =
+            '<div class="empty-state__title">Pinjaman tidak ditemukan</div>' +
+            '<p class="empty-state__text">Parameter ID pinjaman tidak valid atau tidak tersedia.</p>' +
+            '<a href="pinjaman.html" class="btn btn--primary btn--sm">Kembali ke Daftar Pinjaman</a>';
+        }
+        return;
+      }
+
       showLoading(true);
       try {
-        await updateById('pinjaman', id, patch);
-        await loadAll();
-        updateNavPengajuanCount();
-        renderPinjamanTable();
-        showToast('Status pinjaman berhasil diperbarui', 'success');
+        var resLoan = await db().from('pinjaman').select('*').eq('id', loanId).maybeSingle();
+        if (resLoan.error) throw resLoan.error;
+        var loan = resLoan.data;
+        if (!loan) {
+          if (headerEl) headerEl.hidden = true;
+          if (tableWrap) tableWrap.hidden = true;
+          if (emptyEl) {
+            emptyEl.hidden = false;
+            emptyEl.innerHTML =
+              '<div class="empty-state__title">Pinjaman tidak ditemukan</div>' +
+              '<p class="empty-state__text">Data pinjaman dengan ID tersebut tidak ditemukan atau tidak dapat diakses.</p>' +
+              '<a href="pinjaman.html" class="btn btn--primary btn--sm">Kembali ke Daftar Pinjaman</a>';
+          }
+          return;
+        }
+
+        var ag = findAnggota(loan.id_anggota);
+        if (!ag) {
+          var resAg = await db().from('anggota').select('id, nama, no_anggota').eq('id', loan.id_anggota).maybeSingle();
+          if (!resAg.error && resAg.data) ag = resAg.data;
+        }
+
+        currentRows = await fetchAngsuran({ idPinjaman: loanId, orderBy: 'no_angsuran' });
+        var lunasCount = currentRows.filter(function (r) {
+          return r.status_bayar === 'Lunas';
+        }).length;
+
+        if (headerEl) {
+          headerEl.hidden = false;
+          headerEl.innerHTML =
+            '<div class="detail-panel__top">' +
+            '<div class="detail-panel__who">' +
+            '<div class="detail-panel__name">' +
+            escapeHtml((ag && ag.nama) || (currentRows[0] && currentRows[0].nama_anggota) || '—') +
+            '</div>' +
+            '<div class="detail-panel__sub">No. Anggota: ' +
+            escapeHtml((ag && ag.no_anggota) || (currentRows[0] && currentRows[0].no_anggota) || '—') +
+            ' · PJ-' +
+            String(loan.id).padStart(4, '0') +
+            '</div></div>' +
+            '<div>' +
+            statusBadge(loan.status) +
+            '</div></div>' +
+            '<div class="detail-meta-grid">' +
+            '<div><div class="detail-meta-item__label">Jumlah Pinjaman</div><div class="detail-meta-item__value">' +
+            formatRupiah(loan.jumlah_pinjam) +
+            '</div></div>' +
+            '<div><div class="detail-meta-item__label">Tenor</div><div class="detail-meta-item__value">' +
+            loan.tenor +
+            ' bulan</div></div>' +
+            '<div><div class="detail-meta-item__label">Tanggal Pinjam</div><div class="detail-meta-item__value">' +
+            formatDateId(loan.tgl_pinjam) +
+            '</div></div>' +
+            '<div><div class="detail-meta-item__label">Sisa Angsuran</div><div class="detail-meta-item__value">' +
+            formatRupiah(loan.sisa_angsuran) +
+            '</div></div>' +
+            '<div><div class="detail-meta-item__label">Progres Pelunasan</div>' +
+            (currentRows.length ? renderProgressCell(lunasCount, currentRows.length) : '<div class="detail-meta-item__value">—</div>') +
+            '</div></div>';
+        }
+
+        if (!currentRows.length) {
+          if (tableWrap) tableWrap.hidden = true;
+          if (emptyEl) {
+            emptyEl.hidden = false;
+            emptyEl.innerHTML =
+              '<div class="empty-state__title">Belum ada jadwal angsuran</div>' +
+              '<p class="empty-state__text">Pinjaman berstatus ' +
+              escapeHtml(loan.status || '—') +
+              ' belum memiliki jadwal angsuran.</p>' +
+              '<a href="pinjaman.html" class="btn btn--ghost btn--sm">Kembali ke Daftar Pinjaman</a>';
+          }
+          return;
+        }
+
+        if (emptyEl) emptyEl.hidden = true;
+        if (tableWrap) tableWrap.hidden = false;
+        tbody.innerHTML = currentRows
+          .map(function (r) {
+            var canPay = r.status_bayar !== 'Lunas' && Number(r.sisa_tagihan || 0) > 0;
+            return (
+              '<tr><td>' +
+              r.no_angsuran +
+              '</td><td><div>' +
+              formatDateId(r.jatuh_tempo) +
+              '</div>' +
+              (canPay ? dueLabelHtml(r.jatuh_tempo) : '') +
+              '</td><td>' +
+              formatRupiah(r.jumlah_tagihan) +
+              '</td><td>' +
+              formatRupiah(r.jumlah_dibayar) +
+              '</td><td>' +
+              formatRupiah(r.sisa_tagihan) +
+              '</td><td>' +
+              (r.tgl_bayar ? formatDateId(r.tgl_bayar) : '—') +
+              '</td><td>' +
+              badgeStatusBayar(r.status_bayar) +
+              '</td><td class="no-print">' +
+              (canPay
+                ? '<button type="button" class="btn btn--primary btn--sm" data-catat-bayar="' + r.id + '">Catat Pembayaran</button>'
+                : '—') +
+              '</td></tr>'
+            );
+          })
+          .join('');
       } catch (err) {
-        showToast(supabaseError(err) || 'Gagal memperbarui status.', 'error');
-        await loadAll();
-        renderPinjamanTable();
+        showToast(supabaseError(err) || 'Gagal memuat detail angsuran.', 'error');
       } finally {
         showLoading(false);
       }
+    }
+
+    tbody.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-catat-bayar]');
+      if (!btn) return;
+      var id = Number(btn.getAttribute('data-catat-bayar'));
+      var row = currentRows.find(function (r) {
+        return Number(r.id) === id;
+      });
+      if (row) {
+        openCatatPembayaranModal(row, async function () {
+          await Promise.all([loadAll(), loadAndRender()]);
+        });
+      }
     });
+
+    await loadAndRender();
+  }
+
+  /* ——— Jatuh Tempo (Staff) ——— */
+  async function initJatuhTempoPage() {
+    var tbody = document.getElementById('jatuhTempoTableBody');
+    if (!tbody) return;
+
+    var kpiEl = document.getElementById('jatuhTempoKpi');
+    var searchEl = document.getElementById('jtSearch');
+    var tabBtns = Array.prototype.slice.call(document.querySelectorAll('[data-jt-tab]'));
+    var params = new URLSearchParams(window.location.search);
+    var initialTab = params.get('tab');
+    var activeTab = initialTab === 'hari-ini' || initialTab === '7-hari' ? initialTab : 'terlambat';
+    var searchQuery = '';
+    var allUnpaid = [];
+    var ringkasan = null;
+
+    function rowsForTab(tab) {
+      var today = todayWIB();
+      var plus7 = addDays(today, 7);
+      return allUnpaid.filter(function (r) {
+        if (Number(r.sisa_tagihan || 0) <= 0) return false;
+        var jt = String(r.jatuh_tempo || '').slice(0, 10);
+        if (tab === 'terlambat') return jt < today;
+        if (tab === 'hari-ini') return jt === today;
+        if (tab === '7-hari') return jt > today && jt <= plus7;
+        return false;
+      });
+    }
+
+    function renderKpi() {
+      if (!kpiEl || !ringkasan) return;
+      kpiEl.innerHTML =
+        kpiCard('Jatuh Tempo Hari Ini', String(ringkasan.jatuh_tempo_hari_ini || 0) + ' Angsuran', 'Tagihan jatuh tempo hari ini', '', 'gold', 'alert') +
+        kpiCard('7 Hari ke Depan', String(ringkasan.jatuh_tempo_7_hari || 0) + ' Angsuran', 'Tidak termasuk hari ini', '', 'info', 'loan') +
+        kpiCard('Terlambat', String(ringkasan.terlambat || 0) + ' Angsuran', Number(ringkasan.anggota_terlambat || 0) + ' anggota', 'down', 'red', 'alert') +
+        kpiCard('Total Tunggakan', formatRupiah(ringkasan.total_tunggakan || 0), 'Akumulasi angsuran terlambat', 'down', 'red', 'alert', true);
+    }
+
+    function updateTabs() {
+      var counts = {
+        terlambat: rowsForTab('terlambat').length,
+        'hari-ini': rowsForTab('hari-ini').length,
+        '7-hari': rowsForTab('7-hari').length,
+      };
+      tabBtns.forEach(function (btn) {
+        var t = btn.getAttribute('data-jt-tab');
+        var isOn = t === activeTab;
+        btn.classList.toggle('is-active', isOn);
+        btn.setAttribute('aria-selected', isOn ? 'true' : 'false');
+        var countEl = btn.querySelector('.tab-btn__count');
+        if (countEl) countEl.textContent = String(counts[t] || 0);
+      });
+    }
+
+    function renderTable() {
+      var q = searchQuery.trim().toLowerCase();
+      var rows = rowsForTab(activeTab).filter(function (r) {
+        if (!q) return true;
+        return (
+          String(r.nama_anggota || '').toLowerCase().indexOf(q) !== -1 ||
+          String(r.no_anggota || '').toLowerCase().indexOf(q) !== -1
+        );
+      });
+      var emptyMsg = {
+        terlambat: 'Tidak ada angsuran terlambat.',
+        'hari-ini': 'Tidak ada angsuran jatuh tempo hari ini.',
+        '7-hari': 'Tidak ada angsuran jatuh tempo dalam 7 hari ke depan.',
+      }[activeTab];
+
+      tbody.innerHTML = rows.length
+        ? rows
+            .map(function (r) {
+              return (
+                '<tr><td><div class="cell-user__name">' +
+                escapeHtml(r.nama_anggota || '—') +
+                '</div><div class="cell-user__sub">' +
+                escapeHtml(r.no_anggota || '—') +
+                '</div></td><td>Ke-' +
+                r.no_angsuran +
+                ' dari ' +
+                r.tenor +
+                '</td><td><div>' +
+                formatDateId(r.jatuh_tempo) +
+                '</div>' +
+                dueLabelHtml(r.jatuh_tempo) +
+                '</td><td>' +
+                formatRupiah(r.sisa_tagihan) +
+                '</td><td>' +
+                badgeStatusBayar(r.status_bayar) +
+                '</td><td class="no-print"><div class="table-actions">' +
+                '<button type="button" class="btn btn--primary btn--sm" data-catat-bayar="' +
+                r.id +
+                '">Catat Pembayaran</button>' +
+                '<a class="btn btn--ghost btn--sm" href="pinjaman-detail.html?id=' +
+                r.id_pinjaman +
+                '">Lihat Pinjaman</a>' +
+                '</div></td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="6"><div class="empty-state">' + escapeHtml(emptyMsg) + '</div></td></tr>';
+    }
+
+    async function loadData() {
+      showLoading(true);
+      try {
+        var res = await Promise.all([
+          fetchRingkasanJatuhTempo(),
+          fetchAngsuran({ unpaidOnly: true, orderBy: 'jatuh_tempo' }),
+        ]);
+        ringkasan = res[0];
+        allUnpaid = res[1] || [];
+        renderKpi();
+        updateTabs();
+        renderTable();
+      } catch (err) {
+        showToast(supabaseError(err) || 'Gagal memuat jadwal jatuh tempo.', 'error');
+      } finally {
+        showLoading(false);
+      }
+    }
+
+    tabBtns.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        activeTab = btn.getAttribute('data-jt-tab') || 'terlambat';
+        updateTabs();
+        renderTable();
+      });
+    });
+
+    searchEl?.addEventListener('input', function (e) {
+      searchQuery = e.target.value || '';
+      renderTable();
+    });
+
+    tbody.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-catat-bayar]');
+      if (!btn) return;
+      var id = Number(btn.getAttribute('data-catat-bayar'));
+      var row = allUnpaid.find(function (r) {
+        return Number(r.id) === id;
+      });
+      if (row) {
+        openCatatPembayaranModal(row, async function () {
+          await Promise.all([loadAll(), loadData()]);
+        });
+      }
+    });
+
+    await loadData();
   }
 
   var myAnggotaRecord = null;
+  var myAngsuranRows = [];
 
   function escapeHtml(s) {
     return String(s == null ? '' : s)
@@ -1387,6 +2105,8 @@
       if (card) card.innerHTML = '<p class="page-head__meta">Data keanggotaan Anda belum dihubungkan. Hubungi pengurus.</p>';
       if (meta) meta.textContent = 'Data keanggotaan belum dihubungkan';
       kpi.innerHTML = '';
+      var tagihanEmpty = document.getElementById('anggotaTagihanTerdekat');
+      if (tagihanEmpty) tagihanEmpty.innerHTML = '';
       var bannerEl = document.getElementById('anggotaLengkapiBanner');
       if (bannerEl) bannerEl.innerHTML = '';
       return;
@@ -1480,6 +2200,51 @@
         : '<tr><td colspan="4">Belum ada simpanan.</td></tr>';
     }
     var pb = document.getElementById('anggotaPortalPinjaman');
+    var byLoan = groupAngsuranByPinjaman(myAngsuranRows);
+    var tagihanEl = document.getElementById('anggotaTagihanTerdekat');
+    if (tagihanEl) {
+      var unpaid = myAngsuranRows
+        .filter(function (r) {
+          return Number(r.sisa_tagihan || 0) > 0;
+        })
+        .sort(function (a, b) {
+          return String(a.jatuh_tempo || '').localeCompare(String(b.jatuh_tempo || '')) || Number(a.no_angsuran || 0) - Number(b.no_angsuran || 0);
+        });
+      var nextBill = unpaid[0] || null;
+      if (nextBill) {
+        tagihanEl.innerHTML =
+          '<article class="glass-panel detail-panel">' +
+          '<div class="detail-panel__top">' +
+          '<div class="detail-panel__who"><div class="detail-panel__name">Tagihan Terdekat</div>' +
+          '<div class="detail-panel__sub">PJ-' +
+          String(nextBill.id_pinjaman).padStart(4, '0') +
+          ' · Angsuran ke-' +
+          nextBill.no_angsuran +
+          ' dari ' +
+          nextBill.tenor +
+          '</div></div>' +
+          '<div>' +
+          badgeStatusBayar(nextBill.status_bayar) +
+          '</div></div>' +
+          '<div class="detail-meta-grid">' +
+          '<div><div class="detail-meta-item__label">Nominal Tagihan</div><div class="detail-meta-item__value">' +
+          formatRupiah(nextBill.sisa_tagihan) +
+          '</div></div>' +
+          '<div><div class="detail-meta-item__label">Jatuh Tempo</div><div class="detail-meta-item__value">' +
+          formatDateId(nextBill.jatuh_tempo) +
+          '</div></div>' +
+          '<div><div class="detail-meta-item__label">Keterangan</div><div>' +
+          dueLabelHtml(nextBill.jatuh_tempo) +
+          '</div></div></div></article>';
+      } else {
+        tagihanEl.innerHTML =
+          '<article class="glass-panel detail-panel">' +
+          '<div class="detail-panel__name" style="font-size:1rem;">Tagihan Terdekat</div>' +
+          '<p class="detail-panel__sub" style="margin-top:0.25rem;">Tidak ada tagihan.</p>' +
+          '</article>';
+      }
+    }
+
     if (pb) {
       pb.innerHTML = pinjaman.length
         ? pinjaman
@@ -1488,6 +2253,12 @@
               return new Date(b.tgl_pinjam) - new Date(a.tgl_pinjam);
             })
             .map(function (p) {
+              var hasSchedule = isPinjamanApproved(p);
+              var info = byLoan[Number(p.id)];
+              var progresHtml = hasSchedule && info ? renderProgressCell(info.lunas, info.total) : '—';
+              var aksiHtml = hasSchedule && info
+                ? '<button type="button" class="btn btn--outline btn--sm" data-lihat-angsuran="' + p.id + '">Lihat Angsuran</button>'
+                : '—';
               return (
                 '<tr><td>' +
                 formatDateId(p.tgl_pinjam) +
@@ -1498,12 +2269,16 @@
                 ' bln</td><td>' +
                 formatRupiah(p.sisa_angsuran) +
                 '</td><td>' +
+                progresHtml +
+                '</td><td>' +
                 statusCell(p.status) +
+                '</td><td class="no-print">' +
+                aksiHtml +
                 '</td></tr>'
               );
             })
             .join('')
-        : '<tr><td colspan="5">Belum ada pinjaman.</td></tr>';
+        : '<tr><td colspan="7">Belum ada pinjaman.</td></tr>';
     }
   }
 
@@ -1661,9 +2436,81 @@
       }
     });
 
+    function openAnggotaAngsuranModal(loanId) {
+      var modal = document.getElementById('modalAngsuranAnggota');
+      var body = document.getElementById('anggotaAngsuranModalBody');
+      var title = document.getElementById('modalAngsuranAnggotaTitle');
+      var sub = document.getElementById('anggotaAngsuranModalSub');
+      if (!modal || !body) return;
+      var loan = getData('pinjaman').find(function (p) {
+        return Number(p.id) === Number(loanId);
+      });
+      var rows = myAngsuranRows
+        .filter(function (r) {
+          return Number(r.id_pinjaman) === Number(loanId);
+        })
+        .sort(function (a, b) {
+          return Number(a.no_angsuran || 0) - Number(b.no_angsuran || 0);
+        });
+      if (title) title.textContent = 'Jadwal Angsuran · PJ-' + String(loanId).padStart(4, '0');
+      if (sub && loan) {
+        sub.textContent =
+          'Plafon ' +
+          formatRupiah(loan.jumlah_pinjam) +
+          ' · Tenor ' +
+          loan.tenor +
+          ' bln · Sisa ' +
+          formatRupiah(loan.sisa_angsuran);
+      }
+      body.innerHTML = rows.length
+        ? rows
+            .map(function (r) {
+              return (
+                '<tr><td>' +
+                r.no_angsuran +
+                '</td><td><div>' +
+                formatDateId(r.jatuh_tempo) +
+                '</div>' +
+                (Number(r.sisa_tagihan || 0) > 0 ? dueLabelHtml(r.jatuh_tempo) : '') +
+                '</td><td>' +
+                formatRupiah(r.jumlah_tagihan) +
+                '</td><td>' +
+                formatRupiah(r.jumlah_dibayar) +
+                '</td><td>' +
+                formatRupiah(r.sisa_tagihan) +
+                '</td><td>' +
+                (r.tgl_bayar ? formatDateId(r.tgl_bayar) : '—') +
+                '</td><td>' +
+                badgeStatusBayar(r.status_bayar) +
+                '</td></tr>'
+              );
+            })
+            .join('')
+        : '<tr><td colspan="7">Jadwal angsuran belum tersedia.</td></tr>';
+      openFormModal('modalAngsuranAnggota');
+    }
+
+    document.getElementById('anggotaPortalPinjaman')?.addEventListener('click', function (e) {
+      var btn = e.target.closest('[data-lihat-angsuran]');
+      if (!btn) return;
+      openAnggotaAngsuranModal(Number(btn.getAttribute('data-lihat-angsuran')));
+    });
+
+    document.getElementById('modalAngsuranAnggotaClose')?.addEventListener('click', function () {
+      closeFormModal('modalAngsuranAnggota');
+    });
+    document.getElementById('modalAngsuranAnggota')?.addEventListener('click', function (e) {
+      if (e.target.id === 'modalAngsuranAnggota') closeFormModal('modalAngsuranAnggota');
+    });
+
     loadMyAnggota()
-      .then(function (row) {
+      .then(async function (row) {
         myAnggotaRecord = row;
+        if (row) {
+          myAngsuranRows = await fetchAngsuran({ idAnggota: row.id, orderBy: 'jatuh_tempo' });
+        } else {
+          myAngsuranRows = [];
+        }
         renderAnggotaPortalView();
       })
       .catch(function (err) {
@@ -1781,38 +2628,71 @@
     });
   }
 
+  var resolveReady;
+  var readyPromise = new Promise(function (resolve) {
+    resolveReady = resolve;
+  });
+
   document.addEventListener('DOMContentLoaded', async function () {
     try {
       if (window.kspAuthReady) await window.kspAuthReady;
     } catch (e) {
+      resolveReady();
       return;
     }
-    if (!db()) return;
+    if (!db()) {
+      resolveReady();
+      return;
+    }
     initLayout();
+    var page = document.body.dataset.page || '';
+    if (page === 'dashboard' || page === 'pinjaman' || page === 'pinjaman-detail' || page === 'jatuh-tempo' || page === 'ketua') {
+      await refreshStatusPinjamanQuiet();
+    }
     try {
       await loadAll();
     } catch (e) {
+      resolveReady();
       return;
     }
     updateNavAnggotaCount();
     updateNavPengajuanCount();
-    initDashboard();
+    await initDashboard();
     initAnggotaPage();
     initFormAnggota();
     initSimpananPage();
-    initPinjamanPage();
+    await initPinjamanPage();
+    await initPinjamanDetailPage();
+    await initJatuhTempoPage();
     initPengajuanPage();
     initAnggotaPortal();
+    resolveReady();
   });
 
   window.KSP = {
+    ready: readyPromise,
     getData,
     loadAll,
+    loadMyAnggota,
     formatRupiah,
     formatDateId,
+    formatTanggal: formatDateId,
     formatLocalDate,
     localDateKey,
+    todayWIB,
+    addDays,
+    selisihHari,
+    labelJatuhTempo,
+    dueLabelHtml,
+    badgeStatusBayar,
+    refreshStatusPinjamanQuiet,
+    fetchRingkasanJatuhTempo,
+    fetchAngsuran,
+    openCatatPembayaranModal,
+    renderProgressCell,
+    groupAngsuranByPinjaman,
     initials,
+    escapeHtml,
     showToast,
     openConfirm,
     updateNavAnggotaCount,

@@ -52,6 +52,16 @@
           <p class="laporan-export__error" id="ketuaFilterError" role="alert"></p>
         </section>
         <div class="kpi-grid no-print" id="dashboardKpi"></div>
+        <div class="kpi-grid no-print" id="ketuaJatuhTempoKpi"></div>
+        <section class="glass-panel table-panel no-print" style="margin-bottom: 1rem;">
+          <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Angsuran Terlambat</h2></div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr><th>Anggota</th><th>Pinjaman</th><th>Angsuran</th><th>Jatuh Tempo</th><th>Tagihan</th><th>Dibayar</th><th>Sisa</th><th>Status</th></tr></thead>
+              <tbody id="ketuaTerlambatBody"></tbody>
+            </table>
+          </div>
+        </section>
         <section class="glass-panel table-panel no-print">
           <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Aktivitas Simpanan Terbaru</h2></div>
           <div class="table-scroll">

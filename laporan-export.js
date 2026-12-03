@@ -36,12 +36,14 @@
   }
 
   function todayISO() {
-    return formatLocalDate(new Date());
+    if (window.KSP && typeof window.KSP.todayWIB === 'function') {
+      return window.KSP.todayWIB();
+    }
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   }
 
   function firstOfMonthISO() {
-    var d = new Date();
-    return formatLocalDate(new Date(d.getFullYear(), d.getMonth(), 1));
+    return todayISO().slice(0, 7) + '-01';
   }
 
   function formatRupiah(n) {
@@ -117,6 +119,7 @@
       '<span class="form-label">Jenis data</span>' +
       '<label class="chip-toggle"><input type="checkbox" id="lxJenisSimpanan" checked><span>Simpanan</span></label>' +
       '<label class="chip-toggle"><input type="checkbox" id="lxJenisPinjaman" checked><span>Pinjaman</span></label>' +
+      '<label class="chip-toggle"><input type="checkbox" id="lxJenisAngsuran" checked><span>Angsuran</span></label>' +
       '</div>' +
       '<div class="laporan-export__members">' +
       '<div class="form-label">Pilih anggota</div>' +
@@ -248,7 +251,7 @@
     var sampaiEl = qs(root, '#lxSampai');
     var dari = dariEl ? dariEl.value : '';
     var sampai = sampaiEl ? sampaiEl.value : '';
-    var today = formatLocalDate(new Date());
+    var today = todayISO();
     var msg = '';
     if (dari && sampai && dari > sampai) msg = 'Tanggal awal tidak boleh lebih besar dari tanggal akhir.';
     else if (sampai && sampai > today) msg = 'Tanggal akhir tidak boleh lewat hari ini.';
@@ -262,7 +265,8 @@
   }
 
   function applyPreset(root, name) {
-    var today = new Date();
+    var parts = todayISO().split('-');
+    var today = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
     var from;
     var to = today;
     if (name === 'bulan-ini') {
@@ -301,7 +305,8 @@
     }
     var includeSimpanan = qs(root, '#lxJenisSimpanan').checked;
     var includePinjaman = qs(root, '#lxJenisPinjaman').checked;
-    if (!includeSimpanan && !includePinjaman) {
+    var includeAngsuran = qs(root, '#lxJenisAngsuran').checked;
+    if (!includeSimpanan && !includePinjaman && !includeAngsuran) {
       setError(root, 'Pilih minimal satu jenis data.');
       return null;
     }
@@ -312,6 +317,7 @@
       ids: ids,
       includeSimpanan: includeSimpanan,
       includePinjaman: includePinjaman,
+      includeAngsuran: includeAngsuran,
       anggota: selectedAnggota(),
     };
   }
@@ -329,6 +335,7 @@
       client.from('anggota').select('id, nama, no_anggota').order('nama', { ascending: true }),
       client.from('simpanan').select('*').order('tanggal', { ascending: true }),
       client.from('pinjaman').select('*').order('tgl_pinjam', { ascending: true }),
+      client.from('v_angsuran').select('*').order('jatuh_tempo', { ascending: true }).order('no_angsuran', { ascending: true }),
     ]);
     results.forEach(function (r) {
       if (r.error) throw r.error;
@@ -337,6 +344,7 @@
       anggota: results[0].data || [],
       simpanan: results[1].data || [],
       pinjaman: results[2].data || [],
+      angsuran: results[3].data || [],
     };
   }
 
@@ -364,28 +372,43 @@
         })
       : [];
 
+    var angsuran = filters.includeAngsuran
+      ? (data.angsuran || []).filter(function (a) {
+          return idSet[a.id_anggota] && inRange(a.jatuh_tempo, filters.dari, filters.sampai);
+        })
+      : [];
+
     var totalSimpanan = simpanan.reduce(function (sum, s) {
       return sum + Number(s.jumlah || 0);
     }, 0);
     var totalDisalurkan = pinjaman.reduce(function (sum, p) {
       return sum + Number(p.jumlah_pinjam || 0);
     }, 0);
-    var totalTunggak = pinjaman
-      .filter(function (p) {
-        return p.status === 'Menunggak';
-      })
-      .reduce(function (sum, p) {
-        return sum + Number(p.sisa_angsuran || 0);
-      }, 0);
+    var totalTunggak = filters.includeAngsuran
+      ? angsuran
+          .filter(function (a) {
+            return a.status_bayar === 'Terlambat';
+          })
+          .reduce(function (sum, a) {
+            return sum + Number(a.sisa_tagihan || 0);
+          }, 0)
+      : pinjaman
+          .filter(function (p) {
+            return p.status === 'Menunggak';
+          })
+          .reduce(function (sum, p) {
+            return sum + Number(p.sisa_angsuran || 0);
+          }, 0);
 
     return {
       filters: filters,
       simpanan: simpanan,
       pinjaman: pinjaman,
+      angsuran: angsuran,
       totalSimpanan: totalSimpanan,
       totalDisalurkan: totalDisalurkan,
       totalTunggak: totalTunggak,
-      empty: !simpanan.length && !pinjaman.length,
+      empty: !simpanan.length && !pinjaman.length && !angsuran.length,
     };
   }
 
@@ -487,6 +510,36 @@
       kpiCard('Total tunggakan', formatRupiah(result.totalTunggak), 'Status menunggak') +
       '</div>';
 
+    var angRows = (result.angsuran || [])
+      .map(function (a) {
+        var statusHtml =
+          window.KSP && typeof window.KSP.badgeStatusBayar === 'function'
+            ? window.KSP.badgeStatusBayar(a.status_bayar)
+            : escapeHtml(a.status_bayar || '—');
+        return (
+          '<tr><td>' +
+          escapeHtml(a.nama_anggota || '—') +
+          '</td><td>' +
+          escapeHtml(a.no_anggota || '—') +
+          '</td><td>PJ-' +
+          String(a.id_pinjaman).padStart(4, '0') +
+          '</td><td>Ke-' +
+          escapeHtml(a.no_angsuran) +
+          ' / ' +
+          escapeHtml(a.tenor) +
+          '</td><td>' +
+          formatDateId(a.jatuh_tempo) +
+          '</td><td>' +
+          formatRupiah(a.jumlah_tagihan) +
+          '</td><td>' +
+          formatRupiah(a.jumlah_dibayar) +
+          '</td><td>' +
+          statusHtml +
+          '</td></tr>'
+        );
+      })
+      .join('');
+
     if (f.includeSimpanan) {
       html +=
         '<section class="glass-panel table-panel"><div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Daftar Simpanan</h2></div>' +
@@ -499,6 +552,13 @@
         '<section class="glass-panel table-panel"><div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Daftar Pinjaman</h2></div>' +
         '<div class="table-scroll"><table class="data-table"><thead><tr><th>Nama</th><th>No. Anggota</th><th>Plafon</th><th>Tenor</th><th>Tgl Pinjam</th><th>Sisa</th><th>Status</th></tr></thead><tbody>' +
         (pinRows || '<tr><td colspan="7">Tidak ada data</td></tr>') +
+        '</tbody></table></div></section>';
+    }
+    if (f.includeAngsuran) {
+      html +=
+        '<section class="glass-panel table-panel"><div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Daftar Angsuran</h2></div>' +
+        '<div class="table-scroll"><table class="data-table"><thead><tr><th>Anggota</th><th>No. Anggota</th><th>Pinjaman</th><th>Angsuran ke</th><th>Jatuh Tempo</th><th>Tagihan</th><th>Dibayar</th><th>Status</th></tr></thead><tbody>' +
+        (angRows || '<tr><td colspan="8">Tidak ada data</td></tr>') +
         '</tbody></table></div></section>';
     }
     preview.innerHTML = html;
@@ -541,6 +601,27 @@
         [ag.nama || '', ag.no_anggota || '', p.jumlah_pinjam || 0, p.tenor || '', dateKey(p.tgl_pinjam), p.sisa_angsuran || 0, p.status || ''].map(csvCell).join(',')
       );
     });
+    if (f.includeAngsuran) {
+      lines.push('');
+      lines.push(['DAFTAR ANGSURAN'].map(csvCell).join(','));
+      lines.push(['Anggota', 'No. Anggota', 'Pinjaman', 'Angsuran ke', 'Jatuh Tempo', 'Tagihan', 'Dibayar', 'Status'].map(csvCell).join(','));
+      (result.angsuran || []).forEach(function (a) {
+        lines.push(
+          [
+            a.nama_anggota || '',
+            a.no_anggota || '',
+            'PJ-' + String(a.id_pinjaman).padStart(4, '0'),
+            a.no_angsuran || '',
+            dateKey(a.jatuh_tempo),
+            a.jumlah_tagihan || 0,
+            a.jumlah_dibayar || 0,
+            a.status_bayar || '',
+          ]
+            .map(csvCell)
+            .join(',')
+        );
+      });
+    }
     return lines.join('\r\n');
   }
 
@@ -559,7 +640,7 @@
   }
 
   function bind(root, data) {
-    var today = formatLocalDate(new Date());
+    var today = todayISO();
     var dariEl = qs(root, '#lxDari');
     var sampaiEl = qs(root, '#lxSampai');
     dariEl.value = firstOfMonthISO();
@@ -587,7 +668,7 @@
         setExportEnabled(root, false);
         return;
       }
-      if (e.target.id === 'lxJenisSimpanan' || e.target.id === 'lxJenisPinjaman') {
+      if (e.target.id === 'lxJenisSimpanan' || e.target.id === 'lxJenisPinjaman' || e.target.id === 'lxJenisAngsuran') {
         setExportEnabled(root, false);
       }
     });

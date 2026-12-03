@@ -11,9 +11,21 @@
   };
 
   var ROLE_PAGES = {
-    staff: ['dashboard.html', 'anggota.html', 'form-anggota.html', 'simpanan.html', 'pinjaman.html', 'laporan.html', 'layout.html', 'pengajuan.html', 'users.html'],
+    staff: [
+      'dashboard.html',
+      'anggota.html',
+      'form-anggota.html',
+      'simpanan.html',
+      'pinjaman.html',
+      'pinjaman-detail.html',
+      'jatuh-tempo.html',
+      'laporan.html',
+      'layout.html',
+      'pengajuan.html',
+      'users.html',
+    ],
     ketua: ['ketua.html'],
-    anggota: ['anggota-dashboard.html', 'anggota-profil.html'],
+    anggota: ['anggota-dashboard.html', 'anggota-rekening.html', 'anggota-profil.html'],
   };
 
   var ROLE_LABEL = {

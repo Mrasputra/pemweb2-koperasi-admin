@@ -981,6 +981,28 @@ textarea {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.kpi-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.kpi-card--link {
+  display: block;
+  color: inherit;
+  transition: transform var(--transition), background var(--transition), border-color var(--transition);
+}
+
+.kpi-card--link:hover {
+  transform: translateY(-2px);
+  background: var(--glass-bg-strong);
+  border-color: var(--ink);
+  color: inherit;
+}
+
+.kpi-card--link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
 .profile-card {
   padding: 1.25rem;
   margin-bottom: 1rem;
@@ -1741,6 +1763,215 @@ input[type='date']::-webkit-calendar-picker-indicator {
   max-width: 720px;
 }
 
+.modal--wide {
+  max-width: 860px;
+}
+
+/* ——— Angsuran, Jatuh Tempo & Rekening ——— */
+
+.progress-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 108px;
+}
+
+.progress-cell__text {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.progress-bar {
+  width: 100%;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--table-divider);
+  overflow: hidden;
+}
+
+.progress-bar__fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--success);
+  transition: width var(--transition);
+}
+
+.detail-panel {
+  padding: 1.25rem 1.35rem;
+  margin-bottom: 1rem;
+}
+
+.detail-panel__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid var(--table-divider);
+}
+
+.detail-panel__who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.detail-panel__name {
+  font-family: var(--font-heading);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.detail-panel__sub {
+  font-size: 0.825rem;
+  color: var(--ink-muted);
+}
+
+.detail-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.85rem 1rem;
+  align-items: center;
+}
+
+.detail-meta-item__label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 0.2rem;
+}
+
+.detail-meta-item__value {
+  font-family: var(--font-heading);
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.tab-bar {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+}
+
+.tab-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.9rem;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 0.825rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.tab-btn:hover {
+  background: var(--glass-bg-hover);
+  color: var(--ink);
+}
+
+.tab-btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.tab-btn.is-active {
+  background: var(--ink);
+  color: var(--white);
+}
+
+.tab-btn__count {
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: var(--glass-bg-strong);
+  color: var(--ink);
+}
+
+.tab-btn.is-active .tab-btn__count {
+  background: var(--glass-dark-active);
+  color: var(--white);
+}
+
+.due-label {
+  display: inline-block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.due-label--overdue {
+  color: var(--danger-ink);
+}
+
+.due-label--today {
+  color: var(--warning-ink);
+}
+
+.due-label--soon {
+  color: var(--info-ink);
+}
+
+.due-label--ok {
+  color: var(--ink-muted);
+}
+
+.empty-state {
+  padding: 2rem 1.25rem;
+  text-align: center;
+  color: var(--ink-muted);
+}
+
+.empty-state__title {
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 0.35rem;
+}
+
+.empty-state__text {
+  font-size: 0.875rem;
+  margin-bottom: 1rem;
+}
+
+.rekening-note {
+  padding: 0.75rem 1.15rem 0;
+  font-size: 0.8rem;
+  color: var(--ink-muted);
+}
+
+.rekening-print-head {
+  display: none;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-bottom: 0.75rem;
+}
+
+.back-link:hover {
+  color: var(--ink);
+}
+
 .pinjaman-form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2020,6 +2251,50 @@ input[type='date']::-webkit-calendar-picker-indicator {
     color: var(--print-ink) !important;
     background: var(--print-bg) !important;
     border-color: var(--print-border) !important;
+  }
+
+  .rekening-print-head {
+    display: block !important;
+    color: var(--print-ink) !important;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 2px solid var(--print-ink);
+  }
+
+  .rekening-print-head h1,
+  .rekening-print-head h2,
+  .rekening-print-head p {
+    color: var(--print-ink) !important;
+  }
+
+  .rekening-print-head__kop {
+    font-family: var(--font-heading);
+    font-size: 1.15rem;
+    font-weight: 800;
+    margin-bottom: 0.15rem;
+  }
+
+  .rekening-print-head__title {
+    font-family: var(--font-heading);
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    margin-bottom: 0.5rem;
+  }
+
+  .rekening-print-head__meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.25rem 1.25rem;
+    font-size: 0.85rem;
+  }
+
+  .progress-bar {
+    background: var(--print-border) !important;
+  }
+
+  .progress-bar__fill {
+    background: var(--print-ink) !important;
   }
 }
 
@@ -2690,9 +2965,14 @@ input[type='date']::-webkit-calendar-picker-indicator {
 
   .kpi-grid,
   .kpi-grid--3,
+  .kpi-grid--2,
   .profile-card__grid,
   .laporan-export__preview .kpi-grid {
     grid-template-columns: 1fr;
+  }
+
+  .detail-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .form-grid {
@@ -2732,7 +3012,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
     font-size: 1.35rem;
   }
 
-  .donut-row {
+  .donut-row,
+  .detail-meta-grid {
     grid-template-columns: 1fr;
   }
 

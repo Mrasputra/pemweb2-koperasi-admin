@@ -15,8 +15,9 @@
         <div><div class="sidebar__title">KSP Amanah Digital</div><div class="sidebar__subtitle">Portal Anggota</div></div>
       </div>
       <nav class="nav">
-        <a href="anggota-dashboard.html" class="nav__link is-active">Akun Saya</a>
-        <a href="anggota-profil.html" class="nav__link">Profil Saya</a>
+        <a href="anggota-dashboard.html" class="nav__link is-active" data-nav="anggota-dashboard">Akun Saya</a>
+        <a href="anggota-rekening.html" class="nav__link" data-nav="anggota-rekening">Rekening Saya</a>
+        <a href="anggota-profil.html" class="nav__link" data-nav="anggota-profil">Profil Saya</a>
       </nav>
       <div class="sidebar__footer">
         <div class="session-card"><span class="session-card__dot"></span>Sesi Aktif</div>
@@ -51,6 +52,7 @@
         <div id="anggotaLengkapiBanner"></div>
         <section class="glass-panel profile-card" id="anggotaProfilCard"></section>
         <div class="kpi-grid kpi-grid--3" id="anggotaPortalKpi"></div>
+        <div id="anggotaTagihanTerdekat"></div>
         <section class="glass-panel table-panel" style="margin-bottom: 1rem;">
           <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Riwayat Simpanan Saya</h2></div>
           <div class="table-scroll">
@@ -64,7 +66,7 @@
           <div class="chart-panel__head" style="padding: 1rem 1.15rem 0;"><h2 class="chart-panel__title">Riwayat Pinjaman Saya</h2></div>
           <div class="table-scroll">
             <table class="data-table">
-              <thead><tr><th>Tgl. Pinjam</th><th>Plafon</th><th>Tenor</th><th>Sisa</th><th>Status</th></tr></thead>
+              <thead><tr><th>Tgl. Pinjam</th><th>Plafon</th><th>Tenor</th><th>Sisa</th><th>Progres</th><th>Status</th><th class="no-print">Aksi</th></tr></thead>
               <tbody id="anggotaPortalPinjaman"></tbody>
             </table>
           </div>
@@ -132,6 +134,31 @@
           <button type="submit" class="btn btn--primary btn--sm">Kirim pengajuan</button>
         </div>
       </form>
+    </div>
+  </div>
+  <div class="modal-backdrop" id="modalAngsuranAnggota" role="dialog" aria-modal="true" aria-labelledby="modalAngsuranAnggotaTitle" aria-hidden="true">
+    <div class="glass-panel modal modal--wide">
+      <h2 class="modal__title" id="modalAngsuranAnggotaTitle">Jadwal Angsuran</h2>
+      <p class="modal__text" id="anggotaAngsuranModalSub">—</p>
+      <div class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>No</th>
+              <th>Jatuh Tempo</th>
+              <th>Tagihan</th>
+              <th>Dibayar</th>
+              <th>Sisa</th>
+              <th>Tgl. Bayar</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="anggotaAngsuranModalBody"></tbody>
+        </table>
+      </div>
+      <div class="modal__actions" style="margin-top: 1rem;">
+        <button type="button" class="btn btn--ghost btn--sm" id="modalAngsuranAnggotaClose">Tutup</button>
+      </div>
     </div>
   </div>
   <div class="toast-container" id="toastContainer"></div>

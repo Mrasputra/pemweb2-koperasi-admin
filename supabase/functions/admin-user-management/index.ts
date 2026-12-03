@@ -262,6 +262,45 @@ Deno.serve(async (req) => {
         return json({ ok: true });
       }
 
+      case 'delete': {
+        const id = parseId(body.id);
+        if (!id) return json({ error: 'ID pengguna tidak valid.' }, 400);
+        if (id === callerId) {
+          return json({ error: 'Tidak dapat menghapus akun sendiri.' }, 403);
+        }
+        const target = await getTarget(id);
+        if (!target) return json({ error: 'Pengguna tidak ditemukan.' }, 404);
+        if (
+          target.role === 'staff' &&
+          target.status === 'active' &&
+          (await countOtherActiveStaff(id)) === 0
+        ) {
+          return json({ error: 'Tidak dapat menghapus Staff aktif terakhir.' }, 400);
+        }
+
+        // Lepas tautan anggota & referensi approver sebelum menghapus user auth
+        const { error: unlinkErr } = await admin.from('anggota').update({ user_id: null }).eq('user_id', id);
+        if (unlinkErr) throw unlinkErr;
+        const { error: approverErr } = await admin.from('profiles').update({ approved_by: null }).eq('approved_by', id);
+        if (approverErr) throw approverErr;
+
+        const { error: delAuthErr } = await admin.auth.admin.deleteUser(id);
+        if (delAuthErr) {
+          const msg = delAuthErr.message || 'Gagal menghapus akun pengguna.';
+          if (/foreign key|constraint|referenced|violates/i.test(msg)) {
+            return json(
+              { error: 'Akun ini masih terhubung dengan riwayat transaksi sehingga tidak dapat dihapus. Gunakan Nonaktifkan.' },
+              409
+            );
+          }
+          return json({ error: msg }, 400);
+        }
+
+        // Pastikan baris profiles ikut terhapus bila tidak cascade
+        await admin.from('profiles').delete().eq('id', id);
+        return json({ ok: true });
+      }
+
       default:
         return json({ error: 'Aksi tidak dikenal.' }, 400);
     }

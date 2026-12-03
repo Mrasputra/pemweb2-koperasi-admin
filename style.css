@@ -1502,8 +1502,9 @@ textarea {
   display: inline-flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 0.45rem;
-  min-width: 158px;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  min-width: 198px;
 }
 
 .users-table .table-actions .btn:not(.btn--icon) {
@@ -1511,8 +1512,11 @@ textarea {
   justify-content: center;
 }
 
-.users-table .table-actions .btn--icon {
-  margin-left: auto;
+.table-actions__spacer {
+  display: inline-block;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
 }
 
 /* ——— Badges ——— */

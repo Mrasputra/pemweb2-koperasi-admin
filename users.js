@@ -148,7 +148,12 @@
         html += '<button type="button" class="btn btn--outline btn--sm" data-action="activate" data-id="' + u.id + '">Aktifkan</button>';
       }
     }
-    html += '<button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="edit" data-id="' + u.id + '" title="Edit"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>';
+    html += '<button type="button" class="btn btn--ghost btn--sm btn--icon" data-action="edit" data-id="' + u.id + '" title="Edit" aria-label="Edit akun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>';
+    if (!isSelf) {
+      html += '<button type="button" class="btn btn--danger btn--sm btn--icon" data-action="delete" data-id="' + u.id + '" title="Hapus" aria-label="Hapus akun"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>';
+    } else {
+      html += '<span class="table-actions__spacer" aria-hidden="true"></span>';
+    }
     return '<div class="table-actions">' + html + '</div>';
   }
 
@@ -400,6 +405,7 @@
       openApproveModal(user);
       return;
     }
+    var confirmTitle = 'Konfirmasi';
     var confirmText = '';
     var okLabel = 'Ya, Lanjutkan';
     if (action === 'deactivate') {
@@ -408,14 +414,27 @@
     } else if (action === 'activate') {
       confirmText = 'Aktifkan kembali akun "' + (user && user.nama ? user.nama : '') + '"?';
       okLabel = 'Ya, Aktifkan';
+    } else if (action === 'delete') {
+      confirmTitle = 'Hapus Akun';
+      confirmText =
+        'Hapus permanen akun "' +
+        (user && (user.nama || user.email) ? user.nama || user.email : '') +
+        '"? Tindakan ini tidak dapat dibatalkan.';
+      okLabel = 'Ya, Hapus';
     }
-    var ok = await openConfirm('Konfirmasi', confirmText, okLabel);
+    var ok = await openConfirm(confirmTitle, confirmText, okLabel);
     if (!ok) return;
     try {
       if (action === 'deactivate') await callApi({ action: 'deactivate', id: String(id) });
       else if (action === 'activate') await callApi({ action: 'activate', id: String(id) });
+      else if (action === 'delete') {
+        await callApi({ action: 'delete', id: String(id) });
+        if (window.KSP && typeof window.KSP.invalidateCache === 'function') {
+          window.KSP.invalidateCache(['anggota']);
+        }
+      }
       await reload();
-      showToast('Status pengguna diperbarui.', 'success');
+      showToast(action === 'delete' ? 'Akun pengguna berhasil dihapus.' : 'Status pengguna diperbarui.', 'success');
     } catch (err) {
       showToast(err && err.message ? err.message : 'Gagal memperbarui pengguna.', 'error');
     }

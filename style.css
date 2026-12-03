@@ -1425,6 +1425,29 @@ textarea {
   gap: 0.35rem;
 }
 
+.users-table .badge {
+  min-width: 88px;
+  justify-content: center;
+  text-align: center;
+}
+
+.users-table .table-actions {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.45rem;
+  min-width: 158px;
+}
+
+.users-table .table-actions .btn:not(.btn--icon) {
+  min-width: 114px;
+  justify-content: center;
+}
+
+.users-table .table-actions .btn--icon {
+  margin-left: auto;
+}
+
 /* ——— Badges ——— */
 
 .badge {

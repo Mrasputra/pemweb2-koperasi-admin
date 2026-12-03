@@ -1553,32 +1553,121 @@
     var form = document.getElementById('formAnggota');
     if (!form) return;
 
+    var skeletonEl = document.getElementById('formAnggotaSkeleton');
+    var errorEl = document.getElementById('formAnggotaError');
+    var titleEl = document.getElementById('formPageTitle');
+    var breadcrumbEl = document.getElementById('formBreadcrumb');
+    var metaEl = document.getElementById('formPageMeta');
+    var submitBtn = document.getElementById('formAnggotaSubmit');
+
     var params = new URLSearchParams(window.location.search);
-    var editId = params.get('id');
-    if (editId) {
-      (async function () {
+    var editIdRaw = params.get('id');
+    var isEditMode = Boolean(editIdRaw && String(editIdRaw).trim() !== '');
+    var editId = isEditMode ? Number(editIdRaw) : 0;
+
+    function showFormError(msg) {
+      document.documentElement.classList.remove('is-form-loading');
+      if (skeletonEl) skeletonEl.hidden = true;
+      form.hidden = true;
+      if (!errorEl) return;
+      errorEl.hidden = false;
+      errorEl.innerHTML = '';
+      var title = document.createElement('div');
+      title.className = 'error-state__title';
+      title.textContent = 'Gagal memuat data anggota';
+      var p = document.createElement('p');
+      p.className = 'error-state__text';
+      p.textContent = msg || 'Data anggota tidak ditemukan atau gagal dimuat.';
+      var actions = document.createElement('div');
+      actions.style.cssText = 'display:flex;gap:0.5rem;justify-content:center;flex-wrap:wrap;';
+      var retryBtn = document.createElement('button');
+      retryBtn.type = 'button';
+      retryBtn.className = 'btn btn--primary btn--sm';
+      retryBtn.textContent = 'Coba Lagi';
+      retryBtn.addEventListener('click', loadEditMember);
+      var backLink = document.createElement('a');
+      backLink.href = 'anggota.html';
+      backLink.className = 'btn btn--ghost btn--sm';
+      backLink.textContent = 'Kembali';
+      actions.appendChild(retryBtn);
+      actions.appendChild(backLink);
+      errorEl.appendChild(title);
+      errorEl.appendChild(p);
+      errorEl.appendChild(actions);
+    }
+
+    function fillEditForm(row) {
+      document.getElementById('anggotaId').value = row.id;
+      document.getElementById('no_anggota').value = row.no_anggota || '';
+      document.getElementById('nama').value = row.nama || '';
+      document.getElementById('alamat').value = row.alamat || '';
+      document.getElementById('no_hp').value = row.no_hp || '';
+      document.getElementById('tgl_gabung').value = row.tgl_gabung ? String(row.tgl_gabung).slice(0, 10) : '';
+      document.getElementById('status').value = row.status || '';
+      if (errorEl) errorEl.hidden = true;
+      if (skeletonEl) skeletonEl.hidden = true;
+      document.documentElement.classList.remove('is-form-loading');
+      form.hidden = false;
+    }
+
+    async function loadEditMember() {
+      if (!editId || isNaN(editId) || editId <= 0) {
+        showFormError('ID anggota tidak valid.');
+        return;
+      }
+      document.documentElement.classList.add('is-form-loading');
+      if (errorEl) errorEl.hidden = true;
+      if (skeletonEl) skeletonEl.hidden = false;
+      form.hidden = true;
+
+      try {
         var row = findAnggota(editId);
         if (!row) {
-          try {
-            var one = await db().from('anggota').select('*').eq('id', Number(editId)).maybeSingle();
-            if (one.error) throw one.error;
-            row = one.data;
-          } catch (err) {
-            showToast((err && err.message) || 'Gagal memuat data anggota.', 'error');
-            return;
-          }
+          var results = await Promise.all([
+            db()
+              .from('anggota')
+              .select('id, no_anggota, nama, alamat, no_hp, tgl_gabung, status')
+              .eq('id', editId)
+              .maybeSingle(),
+            ensureTables(['anggota'], false).catch(function () {
+              return [];
+            }),
+          ]);
+          if (results[0].error) throw results[0].error;
+          row = results[0].data;
         }
-        if (!row) return;
-        document.getElementById('formPageTitle').textContent = 'Edit Anggota';
-        document.getElementById('formBreadcrumb').textContent = 'Edit Anggota';
-        document.getElementById('anggotaId').value = row.id;
-        document.getElementById('no_anggota').value = row.no_anggota;
-        document.getElementById('nama').value = row.nama;
-        document.getElementById('alamat').value = row.alamat;
-        document.getElementById('no_hp').value = row.no_hp;
-        document.getElementById('tgl_gabung').value = row.tgl_gabung;
-        document.getElementById('status').value = row.status;
-      })();
+        if (!row) {
+          showFormError('Data anggota tidak ditemukan.');
+          return;
+        }
+        fillEditForm(row);
+      } catch (err) {
+        var msg = (err && err.message) || 'Gagal memuat data anggota.';
+        showFormError(msg);
+        showToast(msg, 'error');
+      }
+    }
+
+    if (isEditMode) {
+      document.title = 'Edit Anggota — KSP Amanah Digital';
+      if (titleEl) titleEl.textContent = 'Edit Anggota';
+      if (breadcrumbEl) breadcrumbEl.textContent = 'Edit Anggota';
+      if (metaEl) metaEl.textContent = 'Perbarui data anggota koperasi';
+      loadEditMember();
+    } else {
+      document.documentElement.classList.remove('is-form-loading');
+      document.title = 'Tambah Anggota — KSP Amanah Digital';
+      if (titleEl) titleEl.textContent = 'Tambah Anggota';
+      if (breadcrumbEl) breadcrumbEl.textContent = 'Tambah Anggota';
+      if (metaEl) metaEl.textContent = 'Lengkapi data anggota koperasi';
+      form.reset();
+      document.getElementById('anggotaId').value = '';
+      if (skeletonEl) skeletonEl.hidden = true;
+      if (errorEl) errorEl.hidden = true;
+      form.hidden = false;
+      ensureTables(['anggota'], false).catch(function () {
+        /* daftar anggota opsional untuk cek duplikasi no_anggota */
+      });
     }
 
     form.addEventListener('submit', async function (e) {
@@ -1593,20 +1682,34 @@
         tgl_gabung: document.getElementById('tgl_gabung').value,
         status: document.getElementById('status').value,
       };
-      var idVal = Number(document.getElementById('anggotaId').value) || 0;
-      showLoading(true);
+      var idVal = isEditMode ? Number(document.getElementById('anggotaId').value) || editId : 0;
+      if (isEditMode && !idVal) {
+        showToast('ID anggota untuk pembaruan tidak valid.', 'error');
+        return;
+      }
+
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.classList.add('is-loading');
+      }
       try {
         var result;
-        if (idVal) result = await db().from('anggota').update(payload).eq('id', idVal);
-        else result = await db().from('anggota').insert(payload);
+        if (isEditMode) {
+          result = await db().from('anggota').update(payload).eq('id', idVal);
+        } else {
+          result = await db().from('anggota').insert(payload);
+        }
         if (result.error) throw result.error;
         invalidateCache(['anggota']);
-        showToast(editId ? 'Data anggota diperbarui.' : 'Anggota baru ditambahkan.', 'success');
+        showToast(isEditMode ? 'Data anggota diperbarui.' : 'Anggota baru ditambahkan.', 'success');
         window.location.href = 'anggota.html';
       } catch (err) {
         showToast((err && err.message) || 'Gagal menyimpan anggota.', 'error');
       } finally {
-        showLoading(false);
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.classList.remove('is-loading');
+        }
       }
     });
   }

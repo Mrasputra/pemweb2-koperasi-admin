@@ -1911,6 +1911,29 @@ textarea {
   max-width: 720px;
 }
 
+html.is-form-loading #formAnggota {
+  display: none;
+}
+
+html.is-form-loading #formAnggotaSkeleton {
+  display: block !important;
+}
+
+.form-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem 1.25rem;
+}
+
+.skeleton-input {
+  height: 2.55rem;
+  border-radius: var(--radius-sm);
+}
+
+.skeleton-input--textarea {
+  height: 5.2rem;
+}
+
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -3340,7 +3363,8 @@ input[type='date']::-webkit-calendar-picker-indicator {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .form-grid {
+  .form-grid,
+  .form-skeleton-grid {
     grid-template-columns: 1fr;
   }
 

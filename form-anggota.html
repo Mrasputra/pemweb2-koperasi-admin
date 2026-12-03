@@ -4,7 +4,17 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Form Anggota — KSP Amanah Digital</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
+  <script>
+    (function () {
+      var id = new URLSearchParams(window.location.search).get('id');
+      var isEdit = Boolean(id && String(id).trim() !== '');
+      document.documentElement.dataset.anggotaMode = isEdit ? 'edit' : 'add';
+      document.title = (isEdit ? 'Edit Anggota' : 'Tambah Anggota') + ' — KSP Amanah Digital';
+      if (isEdit) document.documentElement.classList.add('is-form-loading');
+    })();
+  </script>
 </head>
 <body data-page="anggota">
   <div class="app">
@@ -20,10 +30,30 @@
         <div class="page-head">
           <div>
             <h1 class="page-head__title" id="formPageTitle">Tambah Anggota</h1>
-            <div class="page-head__meta">Lengkapi data anggota koperasi</div>
+            <div class="page-head__meta" id="formPageMeta">Lengkapi data anggota koperasi</div>
           </div>
         </div>
+        <script>
+          (function () {
+            if (document.documentElement.dataset.anggotaMode === 'edit') {
+              document.getElementById('formBreadcrumb').textContent = 'Edit Anggota';
+              document.getElementById('formPageTitle').textContent = 'Edit Anggota';
+              document.getElementById('formPageMeta').textContent = 'Perbarui data anggota koperasi';
+            }
+          })();
+        </script>
         <section class="glass-panel form-panel">
+          <div id="formAnggotaSkeleton" aria-busy="true" hidden>
+            <div class="form-skeleton-grid">
+              <div class="form-group"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input"></span></div>
+              <div class="form-group"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input"></span></div>
+              <div class="form-group form-group--full"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input skeleton-input--textarea"></span></div>
+              <div class="form-group"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input"></span></div>
+              <div class="form-group"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input"></span></div>
+              <div class="form-group"><span class="skeleton-line skeleton-line--sm"></span><span class="skeleton-line skeleton-input"></span></div>
+            </div>
+          </div>
+          <div id="formAnggotaError" class="error-state" hidden></div>
           <form id="formAnggota" novalidate>
             <input type="hidden" id="anggotaId" name="id">
             <div class="form-grid">
@@ -64,7 +94,7 @@
             </div>
             <div class="form-actions">
               <a href="anggota.html" class="btn btn--ghost">Batal</a>
-              <button type="submit" class="btn btn--primary">Simpan Data</button>
+              <button type="submit" class="btn btn--primary" id="formAnggotaSubmit">Simpan Data</button>
             </div>
           </form>
         </section>

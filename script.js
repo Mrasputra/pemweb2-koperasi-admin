@@ -6,6 +6,15 @@
   'use strict';
 
   var cache = { anggota: [], simpanan: [], pinjaman: [], angsuran: [], ringkasanJatuhTempo: null };
+  var CACHE_TTL_MS = 45000;
+  var CACHE_STALE_MS = 15000;
+  var TABLE_COLS = {
+    anggota: 'id, no_anggota, nama, alamat, no_hp, tgl_gabung, status, user_id',
+    simpanan: 'id, id_anggota, jenis, jumlah, tanggal, status',
+    pinjaman: 'id, id_anggota, jumlah_pinjam, tenor, tgl_pinjam, sisa_angsuran, status',
+    v_angsuran:
+      'id, id_pinjaman, no_angsuran, jatuh_tempo, jumlah_tagihan, jumlah_dibayar, tgl_bayar, sisa_tagihan, status_bayar, id_anggota, tenor, tgl_pinjam, no_anggota, nama_anggota',
+  };
 
   function db() {
     return window.kspClient;
@@ -15,43 +24,227 @@
     return cache[key] || [];
   }
 
-  function ensureLoadingEl() {
-    var el = document.getElementById('appLoading');
-    if (el) return el;
-    el = document.createElement('div');
-    el.id = 'appLoading';
-    el.className = 'app-loading';
-    el.hidden = true;
-    el.innerHTML = '<div class="app-loading__box glass-panel">Memuat data...</div>';
-    document.body.appendChild(el);
-    return el;
+  function cacheStorageKey() {
+    return window.kspUserId ? 'ksp_cache_v1_' + window.kspUserId : '';
   }
 
-  function showLoading(on) {
-    var el = ensureLoadingEl();
-    el.hidden = !on;
+  function readUserCache() {
+    var key = cacheStorageKey();
+    if (!key) return {};
+    try {
+      var raw = sessionStorage.getItem(key);
+      return raw ? JSON.parse(raw) : {};
+    } catch (_) {
+      return {};
+    }
   }
 
-  async function fetchTable(name) {
+  function writeUserCache(store) {
+    var key = cacheStorageKey();
+    if (!key) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(store));
+    } catch (_) {
+      /* abaikan quota */
+    }
+  }
+
+  function getCachedSlice(name) {
+    var store = readUserCache();
+    var entry = store[name];
+    if (!entry || !entry.ts) return null;
+    var age = Date.now() - entry.ts;
+    if (age > CACHE_TTL_MS) return null;
+    return { data: entry.data, stale: age > CACHE_STALE_MS };
+  }
+
+  function setCachedSlice(name, data) {
+    cache[name] = data;
+    var store = readUserCache();
+    store[name] = { ts: Date.now(), data: data };
+    writeUserCache(store);
+  }
+
+  function invalidateCache(names) {
+    var store = readUserCache();
+    if (!names || !names.length) {
+      store = {};
+    } else {
+      names.forEach(function (n) {
+        delete store[n];
+      });
+    }
+    writeUserCache(store);
+  }
+
+  function debounce(fn, wait) {
+    var timer = null;
+    return function () {
+      var ctx = this;
+      var args = arguments;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        fn.apply(ctx, args);
+      }, wait || 200);
+    };
+  }
+
+  function showLoading() {
+    /* Non-blocking: skeleton loading dipakai di tiap komponen agar halaman tidak terkunci */
+  }
+
+  function renderKpiSkeleton(containerId, count) {
+    var el = document.getElementById(containerId);
+    if (!el) return;
+    var n = count || 4;
+    var html = '';
+    for (var i = 0; i < n; i++) {
+      html +=
+        '<article class="glass-panel kpi-card" aria-busy="true">' +
+        '<span class="skeleton-line skeleton-line--sm"></span>' +
+        '<span class="skeleton-line skeleton-line--lg"></span>' +
+        '<span class="skeleton-line skeleton-line--sm"></span>' +
+        '</article>';
+    }
+    el.innerHTML = html;
+  }
+
+  function renderTableSkeleton(tbodyId, cols, rows) {
+    var tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    var r = rows || 4;
+    var c = cols || 5;
+    var html = '';
+    for (var i = 0; i < r; i++) {
+      html += '<tr>';
+      for (var j = 0; j < c; j++) {
+        html += '<td><span class="skeleton-line"></span></td>';
+      }
+      html += '</tr>';
+    }
+    tbody.innerHTML = html;
+  }
+
+  function renderErrorState(el, message, onRetry) {
+    if (!el) return;
+    el.innerHTML =
+      '<div class="error-state">' +
+      '<div class="error-state__title">Gagal memuat data</div>' +
+      '<p class="error-state__text">' +
+      escapeHtml(message || 'Terjadi gangguan koneksi ke server.') +
+      '</p>' +
+      '<button type="button" class="btn btn--outline btn--sm js-retry-btn">Coba Lagi</button>' +
+      '</div>';
+    var btn = el.querySelector('.js-retry-btn');
+    if (btn && typeof onRetry === 'function') {
+      btn.addEventListener('click', onRetry);
+    }
+  }
+
+  function renderTableError(tbodyId, cols, message, onRetry) {
+    var tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    tbody.innerHTML =
+      '<tr><td colspan="' +
+      (cols || 6) +
+      '"><div class="error-state">' +
+      '<div class="error-state__title">Gagal memuat data</div>' +
+      '<p class="error-state__text">' +
+      escapeHtml(message || 'Terjadi gangguan koneksi ke server.') +
+      '</p>' +
+      '<button type="button" class="btn btn--outline btn--sm js-retry-btn">Coba Lagi</button>' +
+      '</div></td></tr>';
+    var btn = tbody.querySelector('.js-retry-btn');
+    if (btn && typeof onRetry === 'function') {
+      btn.addEventListener('click', onRetry);
+    }
+  }
+
+  async function fetchTable(name, forceRefresh) {
+    if (!forceRefresh) {
+      var hit = getCachedSlice(name);
+      if (hit) {
+        cache[name] = hit.data;
+        return hit.data;
+      }
+    }
     var client = db();
     if (!client) throw new Error('Klien Supabase belum siap.');
-    var result = await client.from(name).select('*').order('id', { ascending: true });
+    var cols = TABLE_COLS[name] || '*';
+    var result = await client.from(name).select(cols).order('id', { ascending: true });
     if (result.error) throw result.error;
-    return result.data || [];
+    var rows = result.data || [];
+    setCachedSlice(name, rows);
+    return rows;
   }
 
-  async function loadAll() {
-    showLoading(true);
+  async function ensureTables(names, forceRefresh) {
+    var results = await Promise.all(
+      names.map(function (n) {
+        return fetchTable(n, forceRefresh);
+      })
+    );
+    return results;
+  }
+
+  async function loadAll(forceRefresh) {
     try {
-      var results = await Promise.all([fetchTable('anggota'), fetchTable('simpanan'), fetchTable('pinjaman')]);
-      cache.anggota = results[0];
-      cache.simpanan = results[1];
-      cache.pinjaman = results[2];
+      await ensureTables(['anggota', 'simpanan', 'pinjaman'], forceRefresh !== false);
     } catch (err) {
       showToast((err && err.message) || 'Gagal memuat data dari database.', 'error');
       throw err;
-    } finally {
-      showLoading(false);
+    }
+  }
+
+  async function syncNavBadgesLightweight() {
+    try {
+      var agHit = getCachedSlice('anggota');
+      var simHit = getCachedSlice('simpanan');
+      var pinHit = getCachedSlice('pinjaman');
+      if (agHit) cache.anggota = agHit.data;
+      if (simHit) cache.simpanan = simHit.data;
+      if (pinHit) cache.pinjaman = pinHit.data;
+
+      var tasks = [];
+      if (!agHit && document.getElementById('navAnggotaCount')) {
+        tasks.push(
+          db()
+            .from('anggota')
+            .select('id', { count: 'exact', head: true })
+            .then(function (r) {
+              if (!r.error && typeof r.count === 'number') {
+                var el = document.getElementById('navAnggotaCount');
+                if (el) el.textContent = r.count.toLocaleString('id-ID');
+              }
+            })
+        );
+      } else {
+        updateNavAnggotaCount();
+      }
+
+      if ((!simHit || !pinHit) && document.getElementById('navPengajuanCount')) {
+        tasks.push(
+          Promise.all([
+            simHit
+              ? Promise.resolve({ count: simHit.data.filter(function (s) { return s.status === 'Menunggu'; }).length })
+              : db().from('simpanan').select('id', { count: 'exact', head: true }).eq('status', 'Menunggu'),
+            pinHit
+              ? Promise.resolve({ count: pinHit.data.filter(function (p) { return p.status === 'Diajukan'; }).length })
+              : db().from('pinjaman').select('id', { count: 'exact', head: true }).eq('status', 'Diajukan'),
+          ]).then(function (res) {
+            var total = Number((res[0] && res[0].count) || 0) + Number((res[1] && res[1].count) || 0);
+            document.querySelectorAll('#navPengajuanCount').forEach(function (el) {
+              el.textContent = String(total);
+            });
+          })
+        );
+      } else {
+        updateNavPengajuanCount();
+      }
+
+      if (tasks.length) await Promise.all(tasks);
+    } catch (_) {
+      /* badge count gagal tidak menghalangi halaman */
     }
   }
 
@@ -486,7 +679,7 @@
     var client = db();
     if (!client) throw new Error('Klien Supabase belum siap.');
     var o = opts || {};
-    var query = client.from('v_angsuran').select('*');
+    var query = client.from('v_angsuran').select(TABLE_COLS.v_angsuran);
     if (o.idPinjaman != null) query = query.eq('id_pinjaman', Number(o.idPinjaman));
     if (o.idAnggota != null) query = query.eq('id_anggota', Number(o.idAnggota));
     if (o.unpaidOnly) query = query.gt('sisa_tagihan', 0);
@@ -617,6 +810,7 @@
         });
         if (res.error) throw res.error;
         closeFormModal('modalCatatPembayaran');
+        invalidateCache(['pinjaman', 'angsuran', 'ringkasanJatuhTempo']);
         showToast('Pembayaran angsuran berhasil dicatat.', 'success');
         if (typeof activePaySuccess === 'function') {
           await activePaySuccess();
@@ -982,6 +1176,8 @@
     tbody.innerHTML = rows.join('');
   }
 
+  var lastChartSignature = '';
+
   function renderCharts(simpanan, pinjaman, from, to) {
     var months = listMonths(from, to);
     var labels = months.map(function (ym) {
@@ -1028,6 +1224,23 @@
       desc.textContent = 'Periode ' + formatDateId(from) + ' s.d. ' + formatDateId(to);
     }
 
+    var lancar = pinjaman.filter(function (p) {
+      return p.status === 'Lancar';
+    }).length;
+    var menunggak = pinjaman.filter(function (p) {
+      return p.status === 'Menunggak';
+    }).length;
+    var lunas = pinjaman.filter(function (p) {
+      return p.status === 'Lunas';
+    }).length;
+
+    var sig = JSON.stringify({ labels: labels, pokok: pokok, wajib: wajib, sukarela: sukarela, l: lancar, m: menunggak, u: lunas });
+    if (sig === lastChartSignature) {
+      var existingLineCheck = document.getElementById('chartSimpanan') && typeof Chart !== 'undefined' && Chart.getChart ? Chart.getChart('chartSimpanan') : null;
+      if (existingLineCheck) return;
+    }
+    lastChartSignature = sig;
+
     var lineCanvas = document.getElementById('chartSimpanan');
     if (lineCanvas && typeof Chart !== 'undefined') {
       var existingLine = typeof Chart.getChart === 'function' ? Chart.getChart(lineCanvas) : null;
@@ -1066,16 +1279,6 @@
         options: chartLineOptions(),
       });
     }
-
-    var lancar = pinjaman.filter(function (p) {
-      return p.status === 'Lancar';
-    }).length;
-    var menunggak = pinjaman.filter(function (p) {
-      return p.status === 'Menunggak';
-    }).length;
-    var lunas = pinjaman.filter(function (p) {
-      return p.status === 'Lunas';
-    }).length;
 
     var colorLancar = cssVar('--info', '#4F6B80');
     var colorMenunggak = cssVar('--terracotta', '#B5654A');
@@ -1192,11 +1395,14 @@
     renderAnggotaKpi();
     renderAnggotaTable();
 
-    document.getElementById('anggotaSearch')?.addEventListener('input', function (e) {
-      anggotaState.search = e.target.value.trim().toLowerCase();
-      anggotaState.page = 1;
-      renderAnggotaTable();
-    });
+    document.getElementById('anggotaSearch')?.addEventListener(
+      'input',
+      debounce(function (e) {
+        anggotaState.search = e.target.value.trim().toLowerCase();
+        anggotaState.page = 1;
+        renderAnggotaTable();
+      }, 200)
+    );
     document.getElementById('anggotaFilterStatus')?.addEventListener('change', function (e) {
       anggotaState.status = e.target.value;
       anggotaState.page = 1;
@@ -1214,7 +1420,8 @@
         try {
           var result = await db().from('anggota').delete().eq('id', Number(id));
           if (result.error) throw result.error;
-          await loadAll();
+          invalidateCache(['anggota']);
+          await ensureTables(['anggota'], true);
           showToast('Anggota berhasil dihapus.', 'success');
           updateNavAnggotaCount();
           renderAnggotaKpi();
@@ -1393,6 +1600,7 @@
         if (idVal) result = await db().from('anggota').update(payload).eq('id', idVal);
         else result = await db().from('anggota').insert(payload);
         if (result.error) throw result.error;
+        invalidateCache(['anggota']);
         showToast(editId ? 'Data anggota diperbarui.' : 'Anggota baru ditambahkan.', 'success');
         window.location.href = 'anggota.html';
       } catch (err) {
@@ -1574,7 +1782,8 @@
           status: 'Disetujui',
         });
         if (result.error) throw result.error;
-        await loadAll();
+        invalidateCache(['simpanan']);
+        await ensureTables(['simpanan'], true);
         updateNavPengajuanCount();
         closeFormModal('formModalSimpanan');
         renderSimpananTable();
@@ -1754,7 +1963,8 @@
           status: 'Lancar',
         });
         if (result.error) throw result.error;
-        await Promise.all([loadAll(), loadAllAngsuran()]);
+        invalidateCache(['pinjaman', 'angsuran', 'ringkasanJatuhTempo']);
+        await Promise.all([ensureTables(['pinjaman'], true), loadAllAngsuran()]);
         updateNavPengajuanCount();
         closeFormModal('formModalPinjaman');
         renderPinjamanTable();
@@ -1901,6 +2111,12 @@
           })
           .join('');
       } catch (err) {
+        if (headerEl) headerEl.hidden = true;
+        if (tableWrap) tableWrap.hidden = true;
+        if (emptyEl) {
+          emptyEl.hidden = false;
+          renderErrorState(emptyEl, supabaseError(err) || 'Gagal memuat detail angsuran.', loadAndRender);
+        }
         showToast(supabaseError(err) || 'Gagal memuat detail angsuran.', 'error');
       } finally {
         showLoading(false);
@@ -2039,6 +2255,7 @@
         updateTabs();
         renderTable();
       } catch (err) {
+        renderTableError('jatuhTempoTableBody', 6, supabaseError(err) || 'Gagal memuat jadwal jatuh tempo.', loadData);
         showToast(supabaseError(err) || 'Gagal memuat jadwal jatuh tempo.', 'error');
       } finally {
         showLoading(false);
@@ -2053,10 +2270,13 @@
       });
     });
 
-    searchEl?.addEventListener('input', function (e) {
-      searchQuery = e.target.value || '';
-      renderTable();
-    });
+    searchEl?.addEventListener(
+      'input',
+      debounce(function (e) {
+        searchQuery = e.target.value || '';
+        renderTable();
+      }, 200)
+    );
 
     tbody.addEventListener('click', function (e) {
       var btn = e.target.closest('[data-catat-bayar]');
@@ -2605,7 +2825,8 @@
       showLoading(true);
       try {
         await updateById(table, id, { status: status });
-        await loadAll();
+        invalidateCache([table, 'angsuran', 'ringkasanJatuhTempo']);
+        await ensureTables([table], true);
         updateNavPengajuanCount();
         renderPengajuanTables();
         showToast('Pengajuan berhasil di' + label.toLowerCase() + '.', 'success');
@@ -2633,6 +2854,48 @@
     resolveReady = resolve;
   });
 
+  function showPageSkeletons(page) {
+    if (page === 'dashboard' || page === 'ketua') {
+      renderKpiSkeleton('dashboardKpi', 4);
+      renderKpiSkeleton('dashboardJatuhTempo', 2);
+      renderKpiSkeleton('ketuaJatuhTempoKpi', 4);
+      renderTableSkeleton('dashboardRecentTx', 6, 4);
+      renderTableSkeleton('ketuaTerlambatBody', 8, 3);
+    } else if (page === 'anggota') {
+      renderKpiSkeleton('anggotaKpi', 3);
+      renderTableSkeleton('anggotaTableBody', 7, 5);
+    } else if (page === 'simpanan') {
+      renderTableSkeleton('simpananTableBody', 6, 5);
+    } else if (page === 'pinjaman') {
+      renderTableSkeleton('pinjamanTableBody', 9, 5);
+    } else if (page === 'jatuh-tempo') {
+      renderKpiSkeleton('jatuhTempoKpi', 4);
+      renderTableSkeleton('jatuhTempoTableBody', 6, 5);
+    } else if (page === 'pengajuan') {
+      renderTableSkeleton('pengajuanSimpananBody', 6, 3);
+      renderTableSkeleton('pengajuanPinjamanBody', 6, 3);
+    }
+  }
+
+  function showPageLoadError(page, err) {
+    var msg = supabaseError(err) || 'Gagal memuat data dari database.';
+    var retry = function () {
+      window.location.reload();
+    };
+    if (page === 'dashboard' || page === 'ketua') {
+      renderTableError('dashboardRecentTx', 6, msg, retry);
+    } else if (page === 'anggota') {
+      renderTableError('anggotaTableBody', 7, msg, retry);
+    } else if (page === 'simpanan') {
+      renderTableError('simpananTableBody', 6, msg, retry);
+    } else if (page === 'pinjaman') {
+      renderTableError('pinjamanTableBody', 9, msg, retry);
+    } else if (page === 'pengajuan') {
+      renderTableError('pengajuanSimpananBody', 6, msg, retry);
+      renderTableError('pengajuanPinjamanBody', 6, msg, retry);
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', async function () {
     try {
       if (window.kspAuthReady) await window.kspAuthReady;
@@ -2646,17 +2909,47 @@
     }
     initLayout();
     var page = document.body.dataset.page || '';
-    if (page === 'dashboard' || page === 'pinjaman' || page === 'pinjaman-detail' || page === 'jatuh-tempo' || page === 'ketua') {
-      await refreshStatusPinjamanQuiet();
+    var needsRefreshStatus =
+      page === 'dashboard' || page === 'pinjaman' || page === 'pinjaman-detail' || page === 'jatuh-tempo' || page === 'ketua';
+
+    var hasDataCache =
+      (page === 'dashboard' && getCachedSlice('anggota') && getCachedSlice('simpanan') && getCachedSlice('pinjaman')) ||
+      (page === 'anggota' && getCachedSlice('anggota')) ||
+      (page === 'simpanan' && getCachedSlice('anggota') && getCachedSlice('simpanan')) ||
+      (page === 'pinjaman' && getCachedSlice('anggota') && getCachedSlice('pinjaman')) ||
+      (page === 'pengajuan' && getCachedSlice('anggota') && getCachedSlice('simpanan') && getCachedSlice('pinjaman'));
+
+    if (!hasDataCache) {
+      showPageSkeletons(page);
     }
+
+    var refreshPromise = needsRefreshStatus ? refreshStatusPinjamanQuiet() : Promise.resolve(0);
+
     try {
-      await loadAll();
+      if (page === 'dashboard' || page === 'ketua' || page === 'pengajuan' || page === 'anggota-dashboard') {
+        await ensureTables(['anggota', 'simpanan', 'pinjaman'], false);
+      } else if (page === 'anggota') {
+        if (document.getElementById('formAnggota')) {
+          var agHit = getCachedSlice('anggota');
+          if (agHit) cache.anggota = agHit.data;
+        } else {
+          await ensureTables(['anggota'], false);
+        }
+      } else if (page === 'simpanan') {
+        await ensureTables(['anggota', 'simpanan'], false);
+      } else if (page === 'pinjaman') {
+        await ensureTables(['anggota', 'pinjaman'], false);
+      } else if (page === 'anggota-rekening') {
+        await ensureTables(['simpanan', 'pinjaman'], false);
+      }
     } catch (e) {
+      showToast((e && e.message) || 'Gagal memuat data dari database.', 'error');
+      showPageLoadError(page, e);
       resolveReady();
       return;
     }
-    updateNavAnggotaCount();
-    updateNavPengajuanCount();
+
+    await syncNavBadgesLightweight();
     await initDashboard();
     initAnggotaPage();
     initFormAnggota();
@@ -2667,12 +2960,33 @@
     initPengajuanPage();
     initAnggotaPortal();
     resolveReady();
+
+    if (needsRefreshStatus) {
+      refreshPromise.then(async function (changed) {
+        if (changed > 0) {
+          invalidateCache(['pinjaman', 'angsuran', 'ringkasanJatuhTempo']);
+          if (page === 'dashboard' || page === 'ketua') {
+            await ensureTables(['pinjaman'], true);
+            await initDashboard();
+          } else if (page === 'pinjaman') {
+            await Promise.all([ensureTables(['pinjaman'], true), loadAllAngsuran()]);
+            renderPinjamanTable();
+          }
+        }
+      });
+    }
   });
 
   window.KSP = {
     ready: readyPromise,
     getData,
     loadAll,
+    ensureTables,
+    invalidateCache,
+    debounce,
+    renderKpiSkeleton,
+    renderTableSkeleton,
+    renderTableError,
     loadMyAnggota,
     formatRupiah,
     formatDateId,

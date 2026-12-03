@@ -92,10 +92,21 @@
     });
   }
 
+  function clearSessionCache() {
+    try {
+      Object.keys(sessionStorage).forEach(function (k) {
+        if (k.indexOf('ksp_cache_v1_') === 0) sessionStorage.removeItem(k);
+      });
+    } catch (_) {
+      /* abaikan */
+    }
+  }
+
   function bindLogout() {
     document.querySelectorAll('.js-logout').forEach(function (el) {
       el.addEventListener('click', function (e) {
         e.preventDefault();
+        clearSessionCache();
         var client = createClient();
         if (!client) {
           window.location.href = 'index.html';

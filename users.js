@@ -371,6 +371,7 @@
           user_id: userId,
         });
       if (insert.error) throw insert.error;
+      if (window.KSP && typeof window.KSP.invalidateCache === 'function') window.KSP.invalidateCache(['anggota']);
       return;
     }
 
@@ -384,6 +385,7 @@
     }
     var link = await db().from('anggota').update({ user_id: userId }).eq('id', targetId);
     if (link.error) throw link.error;
+    if (window.KSP && typeof window.KSP.invalidateCache === 'function') window.KSP.invalidateCache(['anggota']);
   }
 
   async function handleAction(action, id) {
@@ -447,16 +449,34 @@
     }
   }
 
-  function init() {
-    reload().catch(function (err) {
-      showToast(err && err.message ? err.message : 'Gagal memuat data pengguna.', 'error');
+  function loadUsersWithSkeleton() {
+    if (window.KSP && typeof window.KSP.renderKpiSkeleton === 'function') {
+      window.KSP.renderKpiSkeleton('usersKpi', 4);
+    }
+    if (window.KSP && typeof window.KSP.renderTableSkeleton === 'function') {
+      window.KSP.renderTableSkeleton('usersTableBody', 7, 5);
+    }
+    return reload().catch(function (err) {
+      var msg = err && err.message ? err.message : 'Gagal memuat data pengguna.';
+      if (window.KSP && typeof window.KSP.renderTableError === 'function') {
+        window.KSP.renderTableError('usersTableBody', 7, msg, loadUsersWithSkeleton);
+      }
+      showToast(msg, 'error');
     });
+  }
 
-    qs('#userSearch')?.addEventListener('input', function (e) {
+  function init() {
+    loadUsersWithSkeleton();
+
+    var onUserSearch = function (e) {
       state.search = e.target.value;
       state.page = 1;
       renderTable();
-    });
+    };
+    qs('#userSearch')?.addEventListener(
+      'input',
+      window.KSP && typeof window.KSP.debounce === 'function' ? window.KSP.debounce(onUserSearch, 200) : onUserSearch
+    );
     qs('#userRoleFilter')?.addEventListener('change', function (e) {
       state.role = e.target.value;
       state.page = 1;

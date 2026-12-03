@@ -2908,6 +2908,9 @@
       return;
     }
     initLayout();
+    if (typeof window.initNotifikasi === 'function' && window.kspProfile && window.kspUserId) {
+      window.initNotifikasi({ userId: window.kspUserId, role: window.kspProfile.role });
+    }
     var page = document.body.dataset.page || '';
     var needsRefreshStatus =
       page === 'dashboard' || page === 'pinjaman' || page === 'pinjaman-detail' || page === 'jatuh-tempo' || page === 'ketua';

@@ -12,20 +12,20 @@
 
   var ROLE_PAGES = {
     staff: [
-      'dashboard.html',
-      'anggota.html',
-      'form-anggota.html',
-      'simpanan.html',
-      'pinjaman.html',
-      'pinjaman-detail.html',
-      'jatuh-tempo.html',
-      'laporan.html',
-      'layout.html',
-      'pengajuan.html',
-      'users.html',
+      'dashboard',
+      'anggota',
+      'form-anggota',
+      'simpanan',
+      'pinjaman',
+      'pinjaman-detail',
+      'jatuh-tempo',
+      'laporan',
+      'layout',
+      'pengajuan',
+      'users',
     ],
-    ketua: ['ketua.html'],
-    anggota: ['anggota-dashboard.html', 'anggota-rekening.html', 'anggota-profil.html'],
+    ketua: ['ketua'],
+    anggota: ['anggota-dashboard', 'anggota-rekening', 'anggota-profil'],
   };
 
   var ROLE_LABEL = {
@@ -34,10 +34,12 @@
     anggota: 'Anggota',
   };
 
-  function currentFile() {
-    var file = (window.location.pathname.split('/').pop() || '').trim();
-    return file || 'index.html';
+  function currentPage() {
+    var seg = (window.location.pathname.replace(/\/+$/, '').split('/').pop() || '').trim();
+    seg = seg.replace(/\.html$/i, '');
+    return seg || 'index';
   }
+  window.currentPage = currentPage;
 
   function createClient() {
     if (window.kspClient) return window.kspClient;
@@ -352,7 +354,7 @@
   }
 
   async function guardApp() {
-    var file = currentFile();
+    var page = currentPage();
     var session = await getSession();
     if (!session || !session.user) {
       window.location.replace('login.html');
@@ -366,7 +368,7 @@
       return null;
     }
     var allowed = ROLE_PAGES[profile.role] || [];
-    if (allowed.indexOf(file) === -1) {
+    if (allowed.indexOf(page) === -1) {
       window.location.replace(homeFor(profile.role));
       return null;
     }
@@ -380,11 +382,12 @@
   window.kspAuthReady = (async function () {
     createClient();
     bindLogout();
-    if (currentFile() === 'login.html') {
+    var page = currentPage();
+    if (page === 'login') {
       await handleLoginPage();
       return null;
     }
-    if (currentFile() === 'index.html') return null;
+    if (page === 'index') return null;
     try {
       return await guardApp();
     } catch (err) {

@@ -460,9 +460,11 @@
   }
 
   function highlightNav() {
-    const page = document.body.dataset.page;
+    const page =
+      (document.body && document.body.dataset && document.body.dataset.page) ||
+      (typeof window.currentPage === 'function' ? window.currentPage() : '');
     if (!page) return;
-    const navKey = page === 'pinjaman-detail' ? 'pinjaman' : page;
+    const navKey = page === 'pinjaman-detail' ? 'pinjaman' : page === 'form-anggota' ? 'anggota' : page;
 
     document.querySelectorAll('.nav__link, .nav__sublink').forEach(function (el) {
       el.classList.remove('is-active');

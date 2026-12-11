@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var SAFE_LINK_RE = /^[a-z0-9-]+\.html(#[a-z0-9-]*)?$/;
+  var SAFE_LINK_RE = /^[a-z0-9-]+(\.html)?(#[a-z0-9-]*)?$/;
   var POLL_MS = 60000;
 
   var ICON_SVG = {

@@ -9,8 +9,10 @@
     var aside = document.getElementById('sidebar');
     if (!aside) return;
 
-    var page = (document.body && document.body.dataset && document.body.dataset.page) || '';
-    var navKey = page === 'pinjaman-detail' ? 'pinjaman' : page;
+    var page =
+      (document.body && document.body.dataset && document.body.dataset.page) ||
+      (typeof window.currentPage === 'function' ? window.currentPage() : '');
+    var navKey = page === 'pinjaman-detail' ? 'pinjaman' : page === 'form-anggota' ? 'anggota' : page;
 
     aside.setAttribute('aria-label', 'Navigasi utama');
     aside.innerHTML =
